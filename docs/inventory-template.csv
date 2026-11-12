@@ -1,0 +1,6 @@
+provider,environment,account_or_tenant_id,resource_type,resource_id,display_name,terraform_stack,terraform_address,import_priority,notes,owner
+cloudflare,prod,,dns_record,,,stacks/global/cloudflare/dns,,1,,
+aws,prod,,,,,stacks/envs/prod/aws/networking,,2,,
+gcp,prod,,,,,stacks/envs/prod/gcp/foundation,,2,,
+auth0,prod,,client,,,stacks/envs/prod/auth0/tenant,,1,,
+azuread,global,,application,,,stacks/global/entra/applications,,1,,
