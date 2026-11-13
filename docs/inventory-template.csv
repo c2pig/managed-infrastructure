@@ -3,4 +3,4 @@ cloudflare,prod,,dns_record,,,stacks/global/cloudflare/dns,,1,,
 aws,prod,,,,,stacks/envs/prod/aws/networking,,2,,
 gcp,prod,,,,,stacks/envs/prod/gcp/foundation,,2,,
 auth0,prod,,client,,,stacks/envs/prod/auth0/tenant,,1,,
-azuread,global,,application,,,stacks/global/entra/applications,,1,,
+azuread,global,21b082b0-67a7-48fb-a0fa-0e0aec8cf4f8,tenant_contract,,,stacks/global/entra/platform,,1,data-only; lab apps/groups in iam-demo
