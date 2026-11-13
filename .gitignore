@@ -1,0 +1,31 @@
+# Terraform
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraform.tfstate.lock.info
+
+# Plans and local env
+*.tfplan
+.env
+.env.*
+*.auto.tfvars
+!*.auto.tfvars.example
+terraform.tfvars
+!terraform.tfvars.example
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Sensitive exports (inventory dumps, cf-terraforming output with tokens)
+**/imports/raw/**
+secrets/
