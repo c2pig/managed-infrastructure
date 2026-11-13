@@ -24,7 +24,9 @@ Scaffold placeholder — decide where remote state lives before any `terraform i
 | `stacks/global/cloudflare/platform` | local `terraform.tfstate` | Zones `c2pig.dev`, `0trust.dev` and baseline settings |
 | `stacks/global/cloudflare/dns` | n/a | Application DNS (iam-demo), not a platform state |
 | `stacks/global/cloudflare/access` | n/a | Application Access (iam-demo), not a platform state |
-| `stacks/global/entra/applications` | _TBD_ | |
+| `stacks/global/entra/platform` | local `terraform.tfstate` | Tenant contract outputs (data-only) |
+| `stacks/global/entra/applications` | n/a | Application Entra apps (iam-demo), not platform state |
+| `stacks/global/entra/groups` | n/a | Application Entra groups (iam-demo), not platform state |
 | `stacks/envs/prod/aws/networking` | _TBD_ | |
 | `stacks/envs/prod/gcp/foundation` | _TBD_ | |
 | `stacks/envs/prod/auth0/tenant` | _TBD_ | |

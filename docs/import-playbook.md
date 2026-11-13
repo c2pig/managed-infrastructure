@@ -38,8 +38,9 @@ High-level steps per platform. Implementation lives in each stack when you start
 ## Microsoft Entra
 
 - Tool: `azuread` provider; Graph for gaps
-- Stacks: `stacks/global/entra/*`
-- Start with: applications, service principals, groups; conditional access when provider coverage matches
+- **Platform stack:** `stacks/global/entra/platform` — tenant contract (data sources + outputs); `az login`
+- **Application Entra (iam-demo):** app registrations, groups, users, `terraform-iam-lab` — import in iam-demo lab state, not this repo
+- Platform future: Conditional Access, org-wide auth when provider coverage matches
 
 ## Checklist per stack
 

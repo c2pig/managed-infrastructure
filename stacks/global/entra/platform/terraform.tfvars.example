@@ -1,0 +1,4 @@
+# Optional: pin tenant when multiple tenants are visible to az login.
+# tenant_id = "21b082b0-67a7-48fb-a0fa-0e0aec8cf4f8"
+
+# cloudflare_access_team_domain = "c2pig.cloudflareaccess.com"

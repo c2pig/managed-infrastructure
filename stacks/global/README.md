@@ -8,5 +8,6 @@ Cross-environment infrastructure with low coupling to `prod` / `nonprod` lifecyc
 | Cloudflare DNS records | `cloudflare/dns` | Application layer (iam-demo). See design doc |
 | Cloudflare Zero Trust Access | `cloudflare/access` | Application layer (iam-demo). See design doc |
 | Cloudflare account extras | `cloudflare/account` | Scaffold (Workers, org settings not in v1) |
-| Entra applications & SPs | `entra/applications` | Scaffold |
-| Entra groups & access | `entra/groups` | Scaffold |
+| Entra tenant contract | `entra/platform` | Implemented — [design](../../design/entra.md) |
+| Entra applications & SPs | `entra/applications` | Application layer (iam-demo). See design doc |
+| Entra groups & access | `entra/groups` | Application layer (iam-demo). See design doc |

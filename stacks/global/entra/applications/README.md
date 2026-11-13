@@ -1,17 +1,13 @@
 # Microsoft Entra — Applications
 
-**State:** Not configured (scaffold)
+App registrations, service principals, app role assignments, and federated credentials for the **iam-demo** lab are **not** managed in this repository.
 
-**Intended scope**
+They belong to the application layer. For the lab, that is **iam-demo**:
 
-- App registrations (`azuread_application`)
-- Service principals (`azuread_service_principal`)
-- App role assignments
-- Federated identity credentials (workload → Entra)
+- `infra/terraform/environments/lab-bootstrap` — `terraform-iam-lab`
+- `infra/terraform/modules/entra-terraform-runner`
+- `infra/terraform/modules/entra-support-app`
+- `infra/terraform/modules/entra-pam-api`
+- `infra/terraform/modules/entra-cloudflare-access-login`
 
-**Out of scope initially (often manual or partial TF)**
-
-- Conditional Access (evaluate per-policy)
-- PIM, B2B guest settings
-
-**Provider:** `hashicorp/azuread`
+Platform publishes `tenant_id` from [../platform](../platform). See [design/entra.md](../../../../design/entra.md).

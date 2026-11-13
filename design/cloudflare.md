@@ -2,6 +2,8 @@
 
 Platform design and live inventory for Cloudflare. **managed-infrastructure** is the platform repository. Application repositories own their own Cloudflare deployment on top of platform zones.
 
+Entra ownership for Access login and lab groups: [design/entra.md](entra.md).
+
 Captured from the live API on **2026-11-12**.
 
 ## Purpose
