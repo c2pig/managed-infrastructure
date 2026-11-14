@@ -27,9 +27,11 @@ Scaffold placeholder — decide where remote state lives before any `terraform i
 | `stacks/global/entra/platform` | local `terraform.tfstate` | Tenant contract outputs (data-only) |
 | `stacks/global/entra/applications` | n/a | Application Entra apps (iam-demo), not platform state |
 | `stacks/global/entra/groups` | n/a | Application Entra groups (iam-demo), not platform state |
+| `stacks/global/auth0/platform` | local `terraform.tfstate` | Tenant contract outputs (OIDC discovery, data-only) |
+| `stacks/global/auth0/applications` | n/a | Application Auth0 clients (gemini-agent-poc), not platform state |
 | `stacks/envs/prod/aws/networking` | _TBD_ | |
 | `stacks/envs/prod/gcp/foundation` | _TBD_ | |
-| `stacks/envs/prod/auth0/tenant` | _TBD_ | |
+| `stacks/envs/prod/auth0/tenant` | n/a | Application Auth0; contract is `stacks/global/auth0/platform` |
 
 Add rows as you add stacks.
 

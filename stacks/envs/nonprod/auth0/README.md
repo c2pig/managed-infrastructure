@@ -1,5 +1,5 @@
 # Auth0 — Non-production
 
-**Tenant domain:** _TBD_
+This environment does not have its own Auth0 Terraform state.
 
-If nonprod shares the prod tenant, document that here and avoid duplicate TF; use Auth0 env-specific clients instead.
+The current tenant (`dev-w1l51ci6zjjdb3de.us.auth0.com`) is published from [stacks/global/auth0/platform](../../../global/auth0/platform). Application clients stay in **gemini-agent-poc**. See [design/auth0.md](../../../../design/auth0.md).

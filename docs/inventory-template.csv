@@ -2,5 +2,5 @@ provider,environment,account_or_tenant_id,resource_type,resource_id,display_name
 cloudflare,prod,,dns_record,,,stacks/global/cloudflare/dns,,1,,
 aws,prod,,,,,stacks/envs/prod/aws/networking,,2,,
 gcp,prod,,,,,stacks/envs/prod/gcp/foundation,,2,,
-auth0,prod,,client,,,stacks/envs/prod/auth0/tenant,,1,,
+auth0,global,dev-w1l51ci6zjjdb3de.us.auth0.com,tenant_contract,,,stacks/global/auth0/platform,,1,OIDC contract; clients and APIs in gemini-agent-poc
 azuread,global,21b082b0-67a7-48fb-a0fa-0e0aec8cf4f8,tenant_contract,,,stacks/global/entra/platform,,1,data-only; lab apps/groups in iam-demo

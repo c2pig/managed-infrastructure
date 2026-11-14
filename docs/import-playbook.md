@@ -31,9 +31,9 @@ High-level steps per platform. Implementation lives in each stack when you start
 
 ## Auth0
 
-- Tool: `auth0` provider import docs; Deploy CLI for JSON inventory
-- Stacks: tenant-level; consider prod vs nonprod tenants separately
-- Start with: clients, connections, resource servers; actions/rules after
+- Tool: public OIDC discovery for the platform contract; `auth0` provider and Deploy CLI when importing application objects
+- **Platform stack:** `stacks/global/auth0/platform` — tenant domain, issuer, JWKS, default API audience (`hashicorp/http`; no Management API secret)
+- **Application Auth0 (gemini-agent-poc):** clients, resource servers, connections, grants — import in that repo, not this one
 
 ## Microsoft Entra
 
