@@ -6,6 +6,6 @@ Provider stacks (scaffold only):
 |----------|------|
 | AWS | `aws/` |
 | GCP | `gcp/` |
-| Auth0 | `auth0/` |
+| Auth0 | `auth0/` (pointer; contract is `stacks/global/auth0/platform`) |
 
-Global providers (Cloudflare, Entra) live under `stacks/global/`.
+Global providers (Cloudflare, Entra, Auth0 contract) live under `stacks/global/`.
