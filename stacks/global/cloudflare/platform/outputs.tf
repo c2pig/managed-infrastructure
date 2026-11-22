@@ -22,3 +22,8 @@ output "zones" {
     }
   }
 }
+
+output "state_kv_namespace_id" {
+  description = "Shared Workers KV Namespace ID (STATE_KV) consumed by 0trust.dev and all 0trust-lab-* services."
+  value       = cloudflare_workers_kv_namespace.state.id
+}

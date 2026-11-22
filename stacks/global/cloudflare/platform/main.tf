@@ -30,3 +30,12 @@ resource "cloudflare_zone_setting" "baseline" {
   setting_id = each.value.setting_id
   value      = each.value.value
 }
+
+resource "cloudflare_workers_kv_namespace" "state" {
+  account_id = var.account_id
+  title      = var.state_kv_title
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}

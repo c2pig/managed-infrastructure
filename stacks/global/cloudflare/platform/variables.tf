@@ -32,3 +32,9 @@ variable "api_token" {
   default     = null
   sensitive   = true
 }
+
+variable "state_kv_title" {
+  type        = string
+  description = "Title for the shared Workers KV namespace used across 0trust.dev and 0trust-lab-* repositories."
+  default     = "0trust-dev-state-kv"
+}
