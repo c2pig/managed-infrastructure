@@ -19,6 +19,10 @@ resource "azuread_application" "lab1_ciam" {
   sign_in_audience = "AzureADMyOrg"
   owners           = [data.azuread_client_config.current.object_id]
 
+  api {
+    requested_access_token_version = 2
+  }
+
   web {
     redirect_uris = var.redirect_uris
     implicit_grant {
