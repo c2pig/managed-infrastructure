@@ -1,6 +1,6 @@
 # `entra-external-lab1` Showcase Stack (Entra External ID CIAM)
 
-Provisions the Microsoft Entra External ID App Registration (`0trust-dev-lab1-ciam`), Service Principal, Microsoft Graph App Permissions (`User.ReadWrite.All`, `GroupMember.ReadWrite.All`), and `0trust-lab1-jit-privileged` group for **Lab 1** on [`0trust.dev`](https://0trust.dev/#/workforce-journey).
+Provisions the Microsoft Entra External ID App Registration (`0trust-dev-lab1-ciam`), Service Principal, Microsoft Graph App Permissions (`User.ReadWrite.All`, `GroupMember.ReadWrite.All`), and `0trust-lab1-jit-privileged` group for **Workforce Journey** on [`lab.0trust.dev/workforce-journey`](https://lab.0trust.dev/workforce-journey).
 
 ## 1-Time Manual Prerequisites (Azure / Entra Admin Center)
 1. Create a free **Microsoft Entra External ID** (External) tenant (`50,000 MAUs` free).
