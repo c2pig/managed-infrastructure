@@ -15,8 +15,11 @@ variable "app_display_name" {
 }
 
 variable "redirect_uris" {
-  type        = list(string)
-  default     = ["https://0trust.dev/api/lab1/entra/callback"]
+  type = list(string)
+  default = [
+    "https://0trust.dev/api/workforce-journey/entra/callback",
+    "https://0trust.dev/api/lab1/entra/callback"
+  ]
   description = "OIDC Authorization Code + PKCE callback URIs."
 }
 
