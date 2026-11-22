@@ -5,7 +5,8 @@ variable "cloudflare_account_id" {
 
 variable "cloudflare_zone_id" {
   type        = string
-  description = "Cloudflare Zone ID for 0trust.dev (from stacks/global/cloudflare/platform)."
+  default     = ""
+  description = "Cloudflare Zone ID for 0trust.dev (required when enable_custom_domain is true)."
 }
 
 variable "state_kv_namespace_id" {
@@ -18,9 +19,16 @@ variable "pages_project_name" {
   description = "Cloudflare Pages project name (e.g., 0trust-lab-workforce-journey)."
 }
 
+variable "enable_custom_domain" {
+  type        = bool
+  default     = false
+  description = "Whether to attach a custom domain and DNS CNAME record. False for Model 1 labs served behind 0trust-lab-router (lab.0trust.dev/*)."
+}
+
 variable "subdomain_prefix" {
   type        = string
-  description = "Subdomain under 0trust.dev (e.g., workforce-journey.lab)."
+  default     = ""
+  description = "Subdomain under 0trust.dev (e.g., lab-workforce-journey). Required when enable_custom_domain is true."
 }
 
 variable "domain_name" {

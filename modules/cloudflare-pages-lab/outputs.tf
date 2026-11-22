@@ -9,6 +9,6 @@ output "pages_subdomain" {
 }
 
 output "lab_url" {
-  description = "Production Model 1 custom domain URL."
-  value       = "https://${cloudflare_pages_domain.lab.name}"
+  description = "Production custom domain URL when enable_custom_domain is true, otherwise the default Pages subdomain URL."
+  value       = var.enable_custom_domain ? "https://${cloudflare_pages_domain.lab[0].name}" : "https://${cloudflare_pages_project.lab.name}.pages.dev"
 }

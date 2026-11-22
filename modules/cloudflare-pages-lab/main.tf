@@ -54,12 +54,23 @@ resource "cloudflare_pages_project" "lab" {
 }
 
 resource "cloudflare_pages_domain" "lab" {
+  count = var.enable_custom_domain ? 1 : 0
+
   account_id   = var.cloudflare_account_id
   project_name = cloudflare_pages_project.lab.name
   name         = local.fqdn
+
+  lifecycle {
+    precondition {
+      condition     = var.subdomain_prefix != "" && var.cloudflare_zone_id != ""
+      error_message = "subdomain_prefix and cloudflare_zone_id must be non-empty when enable_custom_domain is true."
+    }
+  }
 }
 
 resource "cloudflare_dns_record" "lab" {
+  count = var.enable_custom_domain ? 1 : 0
+
   zone_id = var.cloudflare_zone_id
   name    = var.subdomain_prefix
   type    = "CNAME"
