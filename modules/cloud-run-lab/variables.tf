@@ -12,7 +12,7 @@ variable "gcp_region" {
 
 variable "lab_slug" {
   type        = string
-  description = "Short lab slug (e.g., workforce-journey). Used for naming the service (0trust-lab-<slug>), service account (sa-lab-<slug>), and LAB_SLUG env var."
+  description = "Short lab slug (e.g., workforce-journey). Used for naming the service (zerotrust-lab-<slug>), service account (sa-lab-<slug>), and LAB_SLUG env var."
 
   validation {
     condition     = can(regex("^[a-z0-9][a-z0-9-]{0,22}$", var.lab_slug))
