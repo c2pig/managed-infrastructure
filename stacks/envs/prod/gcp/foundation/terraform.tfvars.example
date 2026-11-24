@@ -1,4 +1,4 @@
-gcp_project_id         = "zerotrust-dev"
+gcp_project_id         = "zerotrust-dev-c2pig"
 gcp_project_name       = "0trust-dev"
 create_gcp_project     = true
 gcp_billing_account_id = "000000-000000-000000"

@@ -1,6 +1,6 @@
 variable "gcp_project_id" {
   type        = string
-  default     = "zerotrust-dev"
+  default     = "zerotrust-dev-c2pig"
   description = "GCP project ID hosting the 0trust.dev Cloud Run lab backends and Firestore Native database (must start with a lowercase letter)."
 
   validation {
@@ -42,12 +42,18 @@ variable "gcp_folder_id" {
 variable "monthly_budget_usd" {
   type        = number
   default     = 10
-  description = "Monthly GCP billing budget limit in USD for the 0trust.dev project."
+  description = "Monthly GCP billing budget limit (in gcp_budget_currency; e.g., 10 USD or ~45 MYR) for the 0trust.dev project."
 
   validation {
     condition     = var.monthly_budget_usd >= 1
-    error_message = "monthly_budget_usd must be at least 1 USD."
+    error_message = "monthly_budget_usd must be at least 1."
   }
+}
+
+variable "gcp_budget_currency" {
+  type        = string
+  default     = "USD"
+  description = "ISO-4217 currency code matching the GCP Billing Account currency (e.g., USD or MYR)."
 }
 
 variable "gcp_region" {

@@ -3,6 +3,8 @@ locals {
   project_number = var.create_gcp_project ? google_project.this[0].number : data.google_project.existing[0].number
 
   required_apis = toset([
+    "cloudresourcemanager.googleapis.com",
+    "serviceusage.googleapis.com",
     "run.googleapis.com",
     "firestore.googleapis.com",
     "artifactregistry.googleapis.com",
@@ -64,7 +66,7 @@ resource "google_billing_budget" "monthly_cap" {
 
   amount {
     specified_amount {
-      currency_code = "USD"
+      currency_code = var.gcp_budget_currency
       units         = tostring(var.monthly_budget_usd)
     }
   }
@@ -123,7 +125,7 @@ resource "google_firestore_field" "kv_ttl" {
 resource "google_artifact_registry_repository" "labs" {
   project                = local.project_id
   location               = var.gcp_region
-  repository_id          = "0trust-labs"
+  repository_id          = "zerotrust-labs"
   description            = "Container images for 0trust.dev Cloud Run lab backends."
   format                 = "DOCKER"
   cleanup_policy_dry_run = false
