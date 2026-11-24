@@ -1,6 +1,7 @@
 variable "gcp_project_id" {
   type        = string
-  description = "GCP project ID where the Cloud Run service and its service account will be provisioned."
+  default     = "zerotrust-dev"
+  description = "GCP project ID where the Cloud Run service and its service account will be provisioned (defaults to the 0trust.dev project)."
 }
 
 variable "gcp_region" {
