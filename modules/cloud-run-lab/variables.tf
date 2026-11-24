@@ -1,0 +1,102 @@
+variable "gcp_project_id" {
+  type        = string
+  description = "GCP project ID where the Cloud Run service and its service account will be provisioned."
+}
+
+variable "gcp_region" {
+  type        = string
+  default     = "us-central1"
+  description = "GCP region for the Cloud Run v2 service (free-tier eligible region recommended)."
+}
+
+variable "lab_slug" {
+  type        = string
+  description = "Short lab slug (e.g., workforce-journey). Used for naming the service (0trust-lab-<slug>), service account (sa-lab-<slug>), and LAB_SLUG env var."
+
+  validation {
+    condition     = can(regex("^[a-z0-9][a-z0-9-]{0,22}$", var.lab_slug))
+    error_message = "lab_slug must be lowercase alphanumeric/hyphens and at most 23 characters so sa-lab-<slug> stays within GCP's 30-char service account ID limit."
+  }
+}
+
+variable "service_name" {
+  type        = string
+  default     = ""
+  description = "Optional override for the Cloud Run service name. Defaults to 0trust-lab-<lab_slug>."
+}
+
+variable "image" {
+  type        = string
+  description = "Container image URI to deploy (e.g., us-central1-docker.pkg.dev/<project>/0trust-labs/<slug>:<tag>)."
+}
+
+variable "environment" {
+  type        = string
+  default     = "production"
+  description = "Runtime ENVIRONMENT value injected into the container."
+}
+
+variable "firestore_collection" {
+  type        = string
+  default     = "kv_state"
+  description = "Firestore Native collection name used by the lab's KvAdapter (must match foundation TTL policy)."
+}
+
+variable "lab_router_secret_id" {
+  type        = string
+  default     = "lab-router-secret"
+  description = "Secret Manager secret ID for the shared X-Lab-Router-Secret header (always mounted as LAB_ROUTER_SECRET)."
+}
+
+variable "plain_env_vars" {
+  type        = map(string)
+  default     = {}
+  description = "Additional non-secret environment variables injected into the Cloud Run container."
+}
+
+variable "secret_env_vars" {
+  type        = map(string)
+  default     = {}
+  description = "Map of container environment variable name => GCP Secret Manager secret ID. Each secret receives a per-secret roles/secretmanager.secretAccessor binding for this lab's dedicated service account."
+}
+
+variable "max_instances" {
+  type        = number
+  default     = 2
+  description = "Maximum Cloud Run container instances (min_instance_count is always 0 for $0 idle cost)."
+
+  validation {
+    condition     = var.max_instances >= 1 && var.max_instances <= 10
+    error_message = "max_instances must be between 1 and 10."
+  }
+}
+
+variable "cpu" {
+  type        = string
+  default     = "1"
+  description = "CPU limit per container instance (request-based billing with cpu_idle = true)."
+}
+
+variable "memory" {
+  type        = string
+  default     = "512Mi"
+  description = "Memory limit per container instance."
+}
+
+variable "deployer_service_account_email" {
+  type        = string
+  default     = ""
+  description = "Optional GitHub Actions deployer SA email (from stacks/envs/prod/gcp/foundation). When set, grants roles/iam.serviceAccountUser scoped strictly to this lab's service account."
+}
+
+variable "deletion_protection" {
+  type        = bool
+  default     = false
+  description = "Whether to enable deletion protection on the Cloud Run v2 service."
+}
+
+variable "labels" {
+  type        = map(string)
+  default     = {}
+  description = "Optional labels merged onto the Cloud Run service."
+}

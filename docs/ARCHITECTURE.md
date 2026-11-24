@@ -10,19 +10,26 @@ flowchart TB
     S3["agent-runtime (GCP Cloud Run / Vertex / MCP Proxy)"]
     S4["cloudflare (Zones + Shared STATE_KV + DNS)"]
     S5["showcase/entra-external-lab1 (Entra External ID CIAM + Email OTP + JIT Group)"]
+    S6["envs/prod/gcp/foundation (Firestore Native + expireAt TTL, Artifact Registry, Secret Shells, GitHub WIF OIDC)"]
     M1["modules/cloudflare-pages-lab (Model 1 Lab Pages + KV + Optional Domain)"]
     M2["modules/entra-external-ciam (Reusable Lab 1 CIAM + JIT Group)"]
+    M3["modules/cloud-run-lab (Zero-Idle Cloud Run v2 + Least-Privilege SA + Per-Secret IAM)"]
 
     TF --> S1
     TF --> S2
     TF --> S3
     TF --> S4
     TF --> S5
+    TF --> S6
     TF --> M1
     TF --> M2
+    TF --> M3
 ```
 
-- **Shared Cloudflare Platform (`stacks/global/cloudflare/platform`)**: Provisions and exports `account_id`, `zone_ids`, and the shared `state_kv_namespace_id` (`0trust-dev-state-kv`) consumed by `0trust.dev` and all `0trust-lab-*` repositories.
-- **Reusable Lab Modules**: [`modules/cloudflare-pages-lab`](../modules/cloudflare-pages-lab/main.tf) and [`modules/entra-external-ciam`](../modules/entra-external-ciam/main.tf) allow each Model 1 `0trust-lab-*` repository to provision its own Pages project (`STATE_KV` binding + optional custom domain when `enable_custom_domain = true`; default `false` for labs served behind `0trust-lab-router` at `lab.0trust.dev/<lab-slug>`) and lab-scoped secrets without duplicating platform IaC.
+- **Shared Cloudflare Platform (`stacks/global/cloudflare/platform`)**: Provisions and exports `account_id`, `zone_ids`, and the shared `state_kv_namespace_id` (`0trust-dev-state-kv`) consumed by `0trust.dev` and `0trust-lab-*` static SPA deployments.
+- **Shared GCP Foundation (`stacks/envs/prod/gcp/foundation`)**: Provisions the zero-idle-cost GCP foundation for `0trust-lab-*` Cloud Run backends — enables required APIs (`run`, `firestore`, `artifactregistry`, `secretmanager`, `iam`, `iamcredentials`, `sts`), provisions Firestore (Native mode) `(default)` with a `google_firestore_field` background TTL policy on `kv_state.expireAt`, provisions Artifact Registry Docker repo `0trust-labs` (`cleanup_policy_dry_run = false`, keep 3 recent versions, delete untagged images >24h), creates Secret Manager secret shells (metadata only, no values in Terraform state), and configures keyless GitHub Actions Workload Identity Federation (`github-actions-pool` / `github-oidc`, `assertion.repository_owner == 'c2pig'`) bound strictly to `c2pig/0trust-lab-*` repositories via `github-cloudrun-deployer`.
+- **Reusable Lab Modules**:
+  - [`modules/cloud-run-lab`](../modules/cloud-run-lab/main.tf): Provisions a per-lab `google_cloud_run_v2_service` (`min_instance_count = 0`, `cpu_idle = true`, port `8080`, `/healthz` startup/liveness probes, `INGRESS_TRAFFIC_ALL`, `allUsers` `roles/run.invoker`, no VPC connector/Memorystore/GCP LB) with a dedicated least-privilege runtime SA (`sa-lab-<slug>`, `roles/datastore.user`, per-secret `roles/secretmanager.secretAccessor` always including `LAB_ROUTER_SECRET`, and optional scoped `roles/iam.serviceAccountUser` for `github-cloudrun-deployer`).
+  - [`modules/cloudflare-pages-lab`](../modules/cloudflare-pages-lab/main.tf) and [`modules/entra-external-ciam`](../modules/entra-external-ciam/main.tf): Allow each Model 1 `0trust-lab-*` repository to provision its Pages project (default `enable_custom_domain = false` behind `0trust-lab-router` at `lab.0trust.dev/<lab-slug>`) and lab-scoped identity resources without duplicating platform IaC.
 - **Workforce Journey CIAM Stack**: [`stacks/showcase/entra-external-lab1/`](../stacks/showcase/entra-external-lab1/README.md) provisions `0trust-dev-lab1-ciam` (`requested_access_token_version = 2`, `ENTRA_EXT_*` + `PRIVILEGED_GROUP_ID`, callbacks `https://lab.0trust.dev/api/workforce-journey/entra/callback` & `https://0trust.dev/api/workforce-journey/entra/callback`) consumed by `0trust.dev` Cloudflare Pages.
 - **Global Diagrams**: [`0trust.dev/docs/diagrams/platform_capability_zoomin.svg`](https://github.com/c2pig/0trust.dev/blob/main/docs/diagrams/platform_capability_zoomin.svg) · [`0trust.dev/docs/diagrams/workforce_journey_platform_capability_zoomin.svg`](https://github.com/c2pig/0trust.dev/blob/main/docs/diagrams/workforce_journey_platform_capability_zoomin.svg)
