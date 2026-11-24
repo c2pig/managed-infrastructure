@@ -1,4 +1,7 @@
 locals {
+  project_id     = var.create_gcp_project ? google_project.this[0].project_id : data.google_project.existing[0].project_id
+  project_number = var.create_gcp_project ? google_project.this[0].number : data.google_project.existing[0].number
+
   required_apis = toset([
     "run.googleapis.com",
     "firestore.googleapis.com",
@@ -7,21 +10,93 @@ locals {
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
     "sts.googleapis.com",
+    "billingbudgets.googleapis.com",
   ])
+}
+
+# 0. Dedicated GCP Project for all 0trust.dev services + $10/month Billing Budget
+resource "google_project" "this" {
+  count = var.create_gcp_project ? 1 : 0
+
+  name                = var.gcp_project_name
+  project_id          = var.gcp_project_id
+  billing_account     = var.gcp_billing_account_id != "" ? var.gcp_billing_account_id : null
+  org_id              = var.gcp_org_id != "" ? var.gcp_org_id : null
+  folder_id           = var.gcp_folder_id != "" ? var.gcp_folder_id : null
+  auto_create_network = false
+
+  labels = {
+    managed-by  = "terraform"
+    environment = "production"
+    ecosystem   = "0trust-dev"
+  }
+}
+
+data "google_project" "existing" {
+  count = var.create_gcp_project ? 0 : 1
+
+  project_id = var.gcp_project_id
 }
 
 # 1. Enable required GCP APIs
 resource "google_project_service" "apis" {
   for_each = local.required_apis
 
-  project            = var.gcp_project_id
+  project            = local.project_id
   service            = each.value
   disable_on_destroy = false
+
+  depends_on = [
+    google_project.this,
+  ]
+}
+
+# 1b. Monthly Billing Budget Alert ($10 USD default) scoped to this project
+resource "google_billing_budget" "monthly_cap" {
+  count = var.gcp_billing_account_id != "" ? 1 : 0
+
+  billing_account = var.gcp_billing_account_id
+  display_name    = "${var.gcp_project_name}-monthly-${var.monthly_budget_usd}usd"
+
+  budget_filter {
+    projects = ["projects/${local.project_number}"]
+  }
+
+  amount {
+    specified_amount {
+      currency_code = "USD"
+      units         = tostring(var.monthly_budget_usd)
+    }
+  }
+
+  threshold_rules {
+    threshold_percent = 0.5
+    spend_basis       = "CURRENT_SPEND"
+  }
+
+  threshold_rules {
+    threshold_percent = 0.8
+    spend_basis       = "CURRENT_SPEND"
+  }
+
+  threshold_rules {
+    threshold_percent = 1.0
+    spend_basis       = "CURRENT_SPEND"
+  }
+
+  threshold_rules {
+    threshold_percent = 1.0
+    spend_basis       = "FORECASTED_SPEND"
+  }
+
+  depends_on = [
+    google_project_service.apis["billingbudgets.googleapis.com"],
+  ]
 }
 
 # 2. Firestore (Native mode) default database + background TTL policy on kv_state.expireAt
 resource "google_firestore_database" "default" {
-  project     = var.gcp_project_id
+  project     = local.project_id
   name        = "(default)"
   location_id = var.gcp_region
   type        = "FIRESTORE_NATIVE"
@@ -32,7 +107,7 @@ resource "google_firestore_database" "default" {
 }
 
 resource "google_firestore_field" "kv_ttl" {
-  project    = var.gcp_project_id
+  project    = local.project_id
   database   = google_firestore_database.default.name
   collection = "kv_state"
   field      = "expireAt"
@@ -46,7 +121,7 @@ resource "google_firestore_field" "kv_ttl" {
 
 # 3. Artifact Registry Docker repository with active cleanup policies (zero-bloat / free-tier)
 resource "google_artifact_registry_repository" "labs" {
-  project                = var.gcp_project_id
+  project                = local.project_id
   location               = var.gcp_region
   repository_id          = "0trust-labs"
   description            = "Container images for 0trust.dev Cloud Run lab backends."
@@ -81,7 +156,7 @@ resource "google_artifact_registry_repository" "labs" {
 resource "google_secret_manager_secret" "shells" {
   for_each = toset(var.secret_ids)
 
-  project   = var.gcp_project_id
+  project   = local.project_id
   secret_id = each.value
 
   replication {
@@ -100,7 +175,7 @@ resource "google_secret_manager_secret" "shells" {
 
 # 5. GitHub Actions Workload Identity Federation (OIDC -> GCP) + Deployer SA
 resource "google_iam_workload_identity_pool" "github" {
-  project                   = var.gcp_project_id
+  project                   = local.project_id
   workload_identity_pool_id = "github-actions-pool"
   display_name              = "GitHub Actions OIDC Pool"
   description               = "Keyless OIDC federation pool for ${var.github_org} GitHub Actions workflows."
@@ -113,7 +188,7 @@ resource "google_iam_workload_identity_pool" "github" {
 }
 
 resource "google_iam_workload_identity_pool_provider" "github_oidc" {
-  project                            = var.gcp_project_id
+  project                            = local.project_id
   workload_identity_pool_id          = google_iam_workload_identity_pool.github.workload_identity_pool_id
   workload_identity_pool_provider_id = "github-oidc"
   display_name                       = "GitHub Actions OIDC Provider"
@@ -134,7 +209,7 @@ resource "google_iam_workload_identity_pool_provider" "github_oidc" {
 }
 
 resource "google_service_account" "github_cloudrun_deployer" {
-  project      = var.gcp_project_id
+  project      = local.project_id
   account_id   = "github-cloudrun-deployer"
   display_name = "GitHub Actions Cloud Run Deployer"
   description  = "Keyless OIDC deployer SA for ${var.github_org}/0trust-lab-* Cloud Run services."
@@ -146,14 +221,14 @@ resource "google_service_account" "github_cloudrun_deployer" {
 
 # Allow deployer SA to deploy Cloud Run services/revisions
 resource "google_project_iam_member" "deployer_run_developer" {
-  project = var.gcp_project_id
+  project = local.project_id
   role    = "roles/run.developer"
   member  = "serviceAccount:${google_service_account.github_cloudrun_deployer.email}"
 }
 
 # Scoped Artifact Registry writer permission strictly on the 0trust-labs repository
 resource "google_artifact_registry_repository_iam_member" "deployer_ar_writer" {
-  project    = var.gcp_project_id
+  project    = local.project_id
   location   = google_artifact_registry_repository.labs.location
   repository = google_artifact_registry_repository.labs.name
   role       = "roles/artifactregistry.writer"

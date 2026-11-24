@@ -1,6 +1,21 @@
 output "gcp_project_id" {
-  value       = var.gcp_project_id
+  value       = local.project_id
   description = "GCP project ID for the foundation stack."
+}
+
+output "gcp_project_number" {
+  value       = local.project_number
+  description = "GCP project number for the 0trust.dev project."
+}
+
+output "monthly_budget_usd" {
+  value       = var.monthly_budget_usd
+  description = "Configured monthly billing budget limit in USD."
+}
+
+output "billing_budget_name" {
+  value       = length(google_billing_budget.monthly_cap) > 0 ? google_billing_budget.monthly_cap[0].name : ""
+  description = "Resource name of the GCP Billing Budget (when gcp_billing_account_id is set)."
 }
 
 output "gcp_region" {
@@ -14,7 +29,7 @@ output "firestore_database_name" {
 }
 
 output "artifact_registry_repository_url" {
-  value       = "${var.gcp_region}-docker.pkg.dev/${var.gcp_project_id}/${google_artifact_registry_repository.labs.repository_id}"
+  value       = "${var.gcp_region}-docker.pkg.dev/${local.project_id}/${google_artifact_registry_repository.labs.repository_id}"
   description = "Docker image base URL for 0trust-lab-* container pushes."
 }
 

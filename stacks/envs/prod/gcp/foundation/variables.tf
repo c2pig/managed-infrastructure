@@ -1,6 +1,53 @@
 variable "gcp_project_id" {
   type        = string
-  description = "GCP project ID hosting the 0trust.dev Cloud Run lab backends and Firestore Native database."
+  default     = "zerotrust-dev"
+  description = "GCP project ID hosting the 0trust.dev Cloud Run lab backends and Firestore Native database (must start with a lowercase letter)."
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.gcp_project_id))
+    error_message = "gcp_project_id must be 6-30 lowercase letters, digits, or hyphens and start with a lowercase letter."
+  }
+}
+
+variable "gcp_project_name" {
+  type        = string
+  default     = "0trust-dev"
+  description = "GCP project display name (GCP Resource Manager disallows dots, so '0trust-dev' represents 0trust.dev)."
+}
+
+variable "create_gcp_project" {
+  type        = bool
+  default     = true
+  description = "When true, creates the GCP project via Terraform; set false to adopt an existing project."
+}
+
+variable "gcp_billing_account_id" {
+  type        = string
+  default     = ""
+  description = "GCP Billing Account ID (XXXXXX-XXXXXX-XXXXXX) linked to the project and used for the monthly USD budget."
+}
+
+variable "gcp_org_id" {
+  type        = string
+  default     = ""
+  description = "Optional GCP Organization ID for project placement (mutually exclusive with gcp_folder_id)."
+}
+
+variable "gcp_folder_id" {
+  type        = string
+  default     = ""
+  description = "Optional GCP Folder ID for project placement (mutually exclusive with gcp_org_id)."
+}
+
+variable "monthly_budget_usd" {
+  type        = number
+  default     = 10
+  description = "Monthly GCP billing budget limit in USD for the 0trust.dev project."
+
+  validation {
+    condition     = var.monthly_budget_usd >= 1
+    error_message = "monthly_budget_usd must be at least 1 USD."
+  }
 }
 
 variable "gcp_region" {

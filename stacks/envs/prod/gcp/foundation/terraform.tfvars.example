@@ -1,3 +1,7 @@
-gcp_project_id = "your-gcp-project-id"
-gcp_region     = "us-central1"
-github_org     = "c2pig"
+gcp_project_id         = "zerotrust-dev"
+gcp_project_name       = "0trust-dev"
+create_gcp_project     = true
+gcp_billing_account_id = "000000-000000-000000"
+monthly_budget_usd     = 10
+gcp_region             = "us-central1"
+github_org             = "c2pig"
