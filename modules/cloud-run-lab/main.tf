@@ -1,5 +1,5 @@
 locals {
-  resolved_service_name = var.service_name != "" ? var.service_name : "0trust-lab-${var.lab_slug}"
+  resolved_service_name = var.service_name != "" ? var.service_name : "zerotrust-lab-${var.lab_slug}"
   service_account_id    = "sa-lab-${var.lab_slug}"
 
   effective_plain_env_vars = merge(
