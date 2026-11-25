@@ -10,6 +10,10 @@ Provisions a zero-idle-cost **GCP Cloud Run v2** backend service for a `0trust-l
   - Per-secret `roles/secretmanager.secretAccessor` bound strictly to `lab_router_secret_id` + `values(secret_env_vars)` (never project-wide).
   - Optional per-SA `roles/iam.serviceAccountUser` for `deployer_service_account_email`.
 - **Direct Origin Protection**: Always mounts `LAB_ROUTER_SECRET` from Secret Manager so the container's L7 middleware enforces constant-time `X-Lab-Router-Secret` validation on `/api/*` while exempting `/healthz` for Cloud Run kubelet probes.
+- **Grafana Cloud OTLP Observability**:
+  - `otlp_endpoint` (default `https://otlp-gateway-prod-ap-southeast-1.grafana.net/otlp`) is injected as `OTLP_ENDPOINT` alongside `OTEL_SERVICE_NAME` (`zerotrust-lab-<lab_slug>`) before `plain_env_vars`, allowing per-lab overrides.
+  - `otlp_auth_header_secret_id` (default `grafana-otlp-auth-header`) is mounted as `OTLP_AUTH_HEADER` before `secret_env_vars` and automatically receives a per-secret `roles/secretmanager.secretAccessor` binding for `sa-lab-<slug>`.
+  - **Secret Format (`grafana-otlp-auth-header`)**: Must store `Basic <base64(instanceId:glc_token)>` (NOT `Authorization=Basic ...`).
 
 ## Usage
 
@@ -29,14 +33,12 @@ module "cloud_run_lab" {
     ENTRA_EXT_TENANT_ID = var.entra_ext_tenant_id
     PRIVILEGED_GROUP_ID = var.privileged_group_id
     PAM_API_URL         = var.pam_api_url
-    OTLP_ENDPOINT       = var.otlp_endpoint
   }
 
   secret_env_vars = {
-    LAB1_JWT_SECRET          = "lab1-jwt-secret"
-    PAM_API_TOKEN            = "lab1-pam-api-token"
-    ENTRA_EXT_CLIENT_SECRET  = "lab1-entra-ext-client-secret"
-    OTLP_AUTH_HEADER         = "otlp-auth-header"
+    LAB1_JWT_SECRET         = "lab1-jwt-secret"
+    PAM_API_TOKEN           = "lab1-pam-api-token"
+    ENTRA_EXT_CLIENT_SECRET = "lab1-entra-ext-client-secret"
   }
 }
 ```

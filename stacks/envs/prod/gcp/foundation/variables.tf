@@ -98,6 +98,7 @@ variable "secret_ids" {
     "lab1-entra-ext-client-secret",
     "lab2-sn-agent-callback-token",
     "otlp-auth-header",
+    "grafana-otlp-auth-header",
   ]
   description = "Secret Manager secret shell IDs to provision (metadata only; secret versions are populated out-of-band per docs/secrets.md)."
 }
