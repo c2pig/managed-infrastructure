@@ -119,3 +119,22 @@ variable "lab_service_account_names" {
   default     = []
   description = "Optional set of fully qualified lab runtime service account resource names (projects/<project>/serviceAccounts/<email>) to grant scoped roles/iam.serviceAccountUser to github-cloudrun-deployer from this stack (modules/cloud-run-lab also supports binding per lab)."
 }
+
+variable "grafana_otlp_auth_header_version" {
+  type        = number
+  default     = 0
+  description = "Write-only version counter for grafana-otlp-auth-header. Set >= 1 (e.g. TF_VAR_grafana_otlp_auth_header_version=1) and pass TF_VAR_grafana_otlp_auth_header at apply time to provision/rotate without storing the secret in Terraform state."
+
+  validation {
+    condition     = var.grafana_otlp_auth_header_version >= 0
+    error_message = "grafana_otlp_auth_header_version must be >= 0."
+  }
+}
+
+variable "grafana_otlp_auth_header" {
+  type        = string
+  ephemeral   = true
+  sensitive   = true
+  default     = ""
+  description = "Write-only Grafana Cloud OTLP Authorization header (format: Basic <base64(instanceId:glc_token)>). Supply via TF_VAR_grafana_otlp_auth_header; never stored in state or committed to Git."
+}
