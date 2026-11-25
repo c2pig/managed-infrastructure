@@ -175,6 +175,15 @@ resource "google_secret_manager_secret" "shells" {
   ]
 }
 
+# 4b. Optional write-only version for grafana-otlp-auth-header (zero plaintext in terraform.tfstate)
+resource "google_secret_manager_secret_version" "grafana_otlp_auth_header" {
+  count = var.grafana_otlp_auth_header_version > 0 ? 1 : 0
+
+  secret                 = google_secret_manager_secret.shells["grafana-otlp-auth-header"].id
+  secret_data_wo         = var.grafana_otlp_auth_header
+  secret_data_wo_version = var.grafana_otlp_auth_header_version
+}
+
 # 5. GitHub Actions Workload Identity Federation (OIDC -> GCP) + Deployer SA
 resource "google_iam_workload_identity_pool" "github" {
   project                   = local.project_id
