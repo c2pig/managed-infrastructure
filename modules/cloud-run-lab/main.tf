@@ -7,7 +7,9 @@ locals {
       ENVIRONMENT          = var.environment
       LAB_SLUG             = var.lab_slug
       FIRESTORE_COLLECTION = var.firestore_collection
+      OTEL_SERVICE_NAME    = local.resolved_service_name
     },
+    var.otlp_endpoint != "" ? { OTLP_ENDPOINT = var.otlp_endpoint } : {},
     var.plain_env_vars
   )
 
@@ -17,6 +19,7 @@ locals {
     {
       LAB_ROUTER_SECRET = var.lab_router_secret_id
     },
+    var.otlp_auth_header_secret_id != "" ? { OTLP_AUTH_HEADER = var.otlp_auth_header_secret_id } : {},
     var.secret_env_vars
   )
 

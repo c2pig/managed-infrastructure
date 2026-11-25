@@ -49,6 +49,18 @@ variable "lab_router_secret_id" {
   description = "Secret Manager secret ID for the shared X-Lab-Router-Secret header (always mounted as LAB_ROUTER_SECRET)."
 }
 
+variable "otlp_endpoint" {
+  type        = string
+  default     = "https://otlp-gateway-prod-ap-southeast-1.grafana.net/otlp"
+  description = "Grafana Cloud OTLP/HTTP endpoint injected as OTLP_ENDPOINT when non-empty."
+}
+
+variable "otlp_auth_header_secret_id" {
+  type        = string
+  default     = "grafana-otlp-auth-header"
+  description = "Secret Manager secret ID for the Grafana Cloud OTLP Basic auth header (mounted as OTLP_AUTH_HEADER when non-empty)."
+}
+
 variable "plain_env_vars" {
   type        = map(string)
   default     = {}
