@@ -81,8 +81,8 @@ Cloudflare consumer wiring is documented in [design/cloudflare.md](cloudflare.md
 | Item | Value |
 |------|--------|
 | Tenant display name | Default Directory |
-| Tenant ID | `21b082b0-67a7-48fb-a0fa-0e0aec8cf4f8` |
-| Default domain | `c2pighotmail.onmicrosoft.com` |
+| Tenant ID | `<ENTRA_TENANT_GUID>` |
+| Default domain | `<ENTRA_TENANT_SUBDOMAIN>.onmicrosoft.com` |
 | Country | MY |
 | Directory quota used | 115 / 50,000 |
 | Verified custom domains | None (initial domain only) |
@@ -93,10 +93,10 @@ Cloudflare consumer wiring is documented in [design/cloudflare.md](cloudflare.md
 
 | Display name | UPN |
 |--------------|-----|
-| boon booon | `c2pig_hotmail.com#EXT#@c2pighotmail.onmicrosoft.com` |
-| Alex Engineer | `alex.engineer@c2pighotmail.onmicrosoft.com` |
-| Sarah Chen | `sarah.chen@c2pighotmail.onmicrosoft.com` |
-| Pat Approver | `pat.approver@c2pighotmail.onmicrosoft.com` |
+| Lab Admin (External) | `<ADMIN_UPN>#EXT#@<ENTRA_TENANT_SUBDOMAIN>.onmicrosoft.com` |
+| Alex Engineer | `alex.engineer@<ENTRA_TENANT_SUBDOMAIN>.onmicrosoft.com` |
+| Sarah Chen | `sarah.chen@<ENTRA_TENANT_SUBDOMAIN>.onmicrosoft.com` |
+| Pat Approver | `pat.approver@<ENTRA_TENANT_SUBDOMAIN>.onmicrosoft.com` |
 
 **Lab groups (application — duplicate sets observed; reconcile in iam-demo):**
 

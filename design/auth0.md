@@ -68,10 +68,10 @@ Frontdoor validates JWTs with issuer `https://${AUTH0_DOMAIN}/` and audience `AU
 
 | Item | Value |
 |------|--------|
-| Tenant domain | `dev-w1l51ci6zjjdb3de.us.auth0.com` |
+| Tenant domain | `<AUTH0_TENANT_DOMAIN>.us.auth0.com` |
 | Default API audience | `https://gemini-agent-poc/api` |
 | API name | Gemini Agent POC API (RS256, scope `preference:write`, 60s access token) |
-| SPA | Gemini Agent POC — client ID `PQR8JYTZrZJIIhi7HVdziEk4ipvTxIw1` |
+| SPA | Gemini Agent POC — client ID `<AUTH0_SPA_CLIENT_ID>` |
 | SPA URLs | `http://localhost:5173`, `https://gemini-poc-frontend-3jr65s33wq-uc.a.run.app` |
 | Connections | `google-oauth2`, `Username-Password-Authentication` |
 | Actions / rules / roles | None |

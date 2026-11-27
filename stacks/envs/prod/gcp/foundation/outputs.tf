@@ -23,6 +23,11 @@ output "gcp_region" {
   description = "GCP region for Firestore Native, Artifact Registry, and Cloud Run services."
 }
 
+output "tfstate_bucket_name" {
+  value       = google_storage_bucket.tfstate.name
+  description = "GCS remote state bucket name for all platform, hub, and lab Terraform stacks."
+}
+
 output "firestore_database_name" {
   value       = google_firestore_database.default.name
   description = "Firestore Native database name."
@@ -39,8 +44,23 @@ output "workload_identity_provider" {
 }
 
 output "deployer_service_account_email" {
-  value       = google_service_account.github_cloudrun_deployer.email
-  description = "GitHub Actions keyless deployer service account email."
+  value       = length(google_service_account.github_cloudrun_deployer) > 0 ? google_service_account.github_cloudrun_deployer[0].email : ""
+  description = "Legacy shared GitHub Actions keyless deployer service account email (empty when enable_legacy_shared_deployer is false)."
+}
+
+output "hub_tf_deployer_service_account_email" {
+  value       = google_service_account.hub_tf_deployer.email
+  description = "Dedicated GitHub Actions Terraform deployer SA email for c2pig/0trust.dev (GCS prefix hub/)."
+}
+
+output "infra_tf_deployer_service_account_email" {
+  value       = google_service_account.infra_tf_deployer.email
+  description = "Dedicated GitHub Actions Terraform deployer SA email for c2pig/managed-infrastructure (GCS prefix platform/)."
+}
+
+output "lab_deployer_service_account_emails" {
+  value       = { for repo, sa in google_service_account.lab_deployer : local.lab_repo_slugs[repo] => sa.email }
+  description = "Map of lab slug => dedicated per-lab GitHub Actions keyless deployer service account email."
 }
 
 output "secret_ids" {

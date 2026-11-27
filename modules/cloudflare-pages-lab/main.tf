@@ -16,6 +16,18 @@ locals {
       value = v
     } if v != ""
   }
+
+  production_kv_namespaces = var.state_kv_namespace_id != "" ? {
+    STATE_KV = {
+      namespace_id = var.state_kv_namespace_id
+    }
+  } : null
+
+  preview_kv_namespaces = var.preview_state_kv_namespace_id != "" ? {
+    STATE_KV = {
+      namespace_id = var.preview_state_kv_namespace_id
+    }
+  } : null
 }
 
 resource "cloudflare_pages_project" "lab" {
@@ -30,19 +42,11 @@ resource "cloudflare_pages_project" "lab" {
 
   deployment_configs = {
     production = {
-      kv_namespaces = {
-        STATE_KV = {
-          namespace_id = var.state_kv_namespace_id
-        }
-      }
-      env_vars = merge(local.plain_bindings, local.secret_bindings)
+      kv_namespaces = local.production_kv_namespaces
+      env_vars      = merge(local.plain_bindings, local.secret_bindings)
     }
     preview = {
-      kv_namespaces = {
-        STATE_KV = {
-          namespace_id = var.state_kv_namespace_id
-        }
-      }
+      kv_namespaces = local.preview_kv_namespaces
       env_vars = {
         ENVIRONMENT = {
           type  = "plain_text"

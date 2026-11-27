@@ -1,50 +1,51 @@
 # Cloudflare platform
 
-Zones and the security baseline for the Cloudflare account. Design: [design/cloudflare.md](../../../../design/cloudflare.md).
+Zones, shared Workers KV (`0trust-dev-state-kv`), and the security baseline for the Cloudflare account. Design: [design/cloudflare.md](../../../../design/cloudflare.md).
 
 ## Owns
 
 - `cloudflare_zone` for `c2pig.dev` and `0trust.dev` (imported)
-- Zone settings: `ssl=full`, `min_tls_version=1.2`, `always_use_https=on`
+- Zone settings: `ssl=strict`, `min_tls_version=1.2`, `always_use_https=on`
+- Shared `cloudflare_workers_kv_namespace.state_kv` (`0trust-dev-state-kv`)
 
 ## Does not own
 
-DNS records, Access applications, identity providers, Workers. Those stay in the application repo (iam-demo).
+DNS records, Access applications, identity providers, Workers. Those stay in application repositories (`0trust.dev`, `0trust-lab-*`, `iam-demo`).
 
 ## Auth
 
 ```bash
-export CLOUDFLARE_API_TOKEN=...   # Zone read/edit + Zone Settings edit
+export CLOUDFLARE_API_TOKEN=...   # Zone read/edit + Zone Settings edit + Workers KV edit
 cp terraform.tfvars.example terraform.tfvars
 ```
 
-`terraform.tfvars` is gitignored via `*.auto.tfvars` only. This directory’s `terraform.tfvars` is also local — do not commit tokens. The example file has no secrets.
+`terraform.tfvars` is gitignored — never commit tokens or live account/zone IDs.
+
+## State Backend
+
+Remote state is stored in GCS (`bucket = "0trust-dev-tfstate"`, `prefix = "platform/cloudflare"`). See [`docs/state-backends.md`](../../../../docs/state-backends.md) for migration steps from local state.
 
 ## Commands
 
 ```bash
 terraform init
 terraform validate
-terraform plan    # imports both zones and six settings; expect TLS/HTTPS updates
-terraform apply   # changes edge TLS for every hostname on both zones
+terraform plan
+terraform apply
 ```
 
-State is local (`terraform.tfstate`, gitignored).
+## Historical One-Time Import Reference
 
-## Expected first plan
+The initial adoption of existing zones and baseline settings used one-time `import` blocks (now removed after initial import into state). If re-importing into a fresh state, use `terraform import` with your live IDs:
 
-Imports (no recreate) for:
-
-| Address | Import ID |
-|---------|-----------|
-| `cloudflare_zone.this["c2pig.dev"]` | `25d17474fc353975980861e5feaede6a` |
-| `cloudflare_zone.this["0trust.dev"]` | `887eb432b70c1fe1324f0b03aba1f23c` |
+| Address | Import ID format |
+|---------|------------------|
+| `cloudflare_zone.this["c2pig.dev"]` | `<C2PIG_DEV_ZONE_ID>` |
+| `cloudflare_zone.this["0trust.dev"]` | `<0TRUST_DEV_ZONE_ID>` |
 | `cloudflare_zone_setting.baseline["<zone>/ssl"]` | `<zone_id>/ssl` |
-| `.../min_tls_version` | `<zone_id>/min_tls_version` |
-| `.../always_use_https` | `<zone_id>/always_use_https` |
+| `cloudflare_zone_setting.baseline["<zone>/min_tls_version"]` | `<zone_id>/min_tls_version` |
+| `cloudflare_zone_setting.baseline["<zone>/always_use_https"]` | `<zone_id>/always_use_https` |
 
-In-place updates: `min_tls_version` `1.0` → `1.2`, `always_use_https` `off` → `on`. `ssl` stays `full`.
+## Outputs for Downstream Repos
 
-## Outputs for iam-demo
-
-Use `zone_ids["c2pig.dev"]` as `cloudflare_zone_id` and `c2pig.dev` as `cloudflare_zone_name` until iam-demo reads remote state.
+Use `zone_ids["0trust.dev"]`, `zone_ids["c2pig.dev"]`, `account_id`, and `state_kv_namespace_id`.

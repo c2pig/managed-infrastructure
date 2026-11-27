@@ -1,15 +1,15 @@
-account_id = "8c9754c0369355205dc5bbd30dc023f3"
+account_id = "<CLOUDFLARE_ACCOUNT_ID>"
 
 access_team_domain = "c2pig.cloudflareaccess.com"
 
 zones = {
   "c2pig.dev" = {
-    zone_id = "25d17474fc353975980861e5feaede6a"
+    zone_id = "<C2PIG_DEV_ZONE_ID>"
   }
   "0trust.dev" = {
-    zone_id = "887eb432b70c1fe1324f0b03aba1f23c"
+    zone_id = "<0TRUST_DEV_ZONE_ID>"
   }
 }
 
 # Defaults in variables.tf:
-# ssl = full, min_tls_version = 1.2, always_use_https = on
+# ssl = strict, min_tls_version = 1.2, always_use_https = on

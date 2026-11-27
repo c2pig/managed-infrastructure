@@ -1,0 +1,85 @@
+name: Terraform CI (Format, Validate, Lint & Security Scan)
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  fmt:
+    name: Terraform Format Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.11.4"
+
+      - name: Check HCL formatting
+        run: terraform fmt -check -recursive
+
+  validate:
+    name: Validate (${{ matrix.dir }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir:
+          - stacks/envs/prod/gcp/foundation
+          - stacks/global/cloudflare/platform
+          - stacks/global/entra/platform
+          - stacks/global/auth0/platform
+          - stacks/showcase/entra-external-lab1
+          - stacks/showcase/cross-cloud-agent-identity
+          - modules/cloud-run-lab
+          - modules/cloudflare-pages-lab
+          - modules/entra-external-ciam
+          - modules/aws-gcp-oidc-trust
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.11.4"
+
+      - name: Terraform init (backend disabled) & validate
+        working-directory: ${{ matrix.dir }}
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+  tflint:
+    name: TFLint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: latest
+
+      - name: Init TFLint
+        run: tflint --init
+
+      - name: Run TFLint recursively
+        run: tflint --recursive
+
+  trivy:
+    name: Trivy IaC Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Trivy config scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: true

@@ -1,42 +1,136 @@
-# State backends
+# State Backends & GCS Migration Runbook
 
-Scaffold placeholder — decide where remote state lives before any `terraform init` in CI.
+All active Terraform stacks across `managed-infrastructure`, `0trust.dev`, and the 9 `0trust-lab-*` repositories standardize on **Google Cloud Storage (GCS)** native remote state (`bucket = "0trust-dev-tfstate"`).
 
-## Options
+- **Bucket**: `0trust-dev-tfstate` (provisioned by `stacks/envs/prod/gcp/foundation`)
+- **Region & Cost**: Single-region `US-CENTRAL1`, `STANDARD` storage class — stays within GCP's **Always Free** tier (5 GiB/month, `$0/mo`).
+- **Security Controls**:
+  - `uniform_bucket_level_access = true`
+  - `public_access_prevention = "enforced"`
+  - `versioning.enabled = true` (lifecycle rule prunes archived noncurrent versions after 30 days / keeping 5 newer versions)
+  - `force_destroy = false` and `lifecycle { prevent_destroy = true }`
+  - **Per-repo IAM Condition isolation**: Each GitHub Actions OIDC deployer SA (`sa-tf-managed-infra`, `sa-tf-0trust-dev`, `sa-deploy-<slug>`) receives `roles/storage.objectAdmin` restricted strictly via CEL IAM Condition (`resource.name.startsWith("projects/_/buckets/0trust-dev-tfstate/objects/<prefix>/")`) plus `roles/storage.legacyBucketReader`.
 
-| Backend | Fits if… |
-|---------|----------|
-| **S3 + DynamoDB** (AWS) | Primary cloud is AWS; teams already on IAM/OIDC |
-| **GCS** (GCP) | Primary cloud is GCP |
-| **Terraform Cloud / HCP Terraform** | Multi-cloud, built-in RBAC and run history |
+---
 
-## Recommendation process
+## Canonical GCS State Prefix Table
 
-1. Pick **one** org-wide backend for all stacks (simplest operations).
-2. One **state file per stack directory** under `stacks/`.
-3. Enable encryption at rest and versioning on the state bucket.
-4. CI uses **OIDC** to assume a deploy role; no long-lived access keys in GitHub/GitLab.
+| Repository / Stack Path | GCS Bucket | GCS Prefix | Deployer OIDC SA |
+| :--- | :--- | :--- | :--- |
+| `managed-infrastructure/stacks/envs/prod/gcp/foundation` | `0trust-dev-tfstate` | `platform/gcp-foundation` | `sa-tf-managed-infra` |
+| `managed-infrastructure/stacks/global/cloudflare/platform` | `0trust-dev-tfstate` | `platform/cloudflare` | `sa-tf-managed-infra` |
+| `managed-infrastructure/stacks/global/entra/platform` | `0trust-dev-tfstate` | `platform/entra` | `sa-tf-managed-infra` |
+| `managed-infrastructure/stacks/global/auth0/platform` | `0trust-dev-tfstate` | `platform/auth0` | `sa-tf-managed-infra` |
+| `managed-infrastructure/stacks/showcase/entra-external-lab1` | `0trust-dev-tfstate` | `platform/entra-external-lab1` | `sa-tf-managed-infra` |
+| `managed-infrastructure/stacks/showcase/cross-cloud-agent-identity` | `0trust-dev-tfstate` | `platform/cross-cloud-agent-identity` | `sa-tf-managed-infra` |
+| `0trust.dev/infra/terraform` | `0trust-dev-tfstate` | `hub/0trust-dev` | `sa-tf-0trust-dev` |
+| `0trust-lab-workforce-journey/infra/terraform` | `0trust-dev-tfstate` | `labs/workforce-journey` | `sa-deploy-workforce-journey` |
+| `0trust-lab-agentic-transaction/infra/terraform` | `0trust-dev-tfstate` | `labs/agentic-transaction` | `sa-deploy-agentic-transaction` |
+| `0trust-lab-secops-resilience/infra/terraform` | `0trust-dev-tfstate` | `labs/secops-resilience` | `sa-deploy-secops-resilience` |
+| `0trust-lab-devsecops-gatekeeper/infra/terraform` | `0trust-dev-tfstate` | `labs/devsecops-gatekeeper` | `sa-deploy-devsecops-gatekeeper` |
+| `0trust-lab-sase-tunnel/infra/terraform` | `0trust-dev-tfstate` | `labs/sase-tunnel` | `sa-deploy-sase-tunnel` |
+| `0trust-lab-secops-soar/infra/terraform` | `0trust-dev-tfstate` | `labs/secops-soar` | `sa-deploy-secops-soar` |
+| `0trust-lab-data-byok/infra/terraform` | `0trust-dev-tfstate` | `labs/data-byok` | `sa-deploy-data-byok` |
+| `0trust-lab-grc-compliance/infra/terraform` | `0trust-dev-tfstate` | `labs/grc-compliance` | `sa-deploy-grc-compliance` |
+| `0trust-lab-resilience-tabletop/infra/terraform` | `0trust-dev-tfstate` | `labs/resilience-tabletop` | `sa-deploy-resilience-tabletop` |
 
-## Per-stack backend key (to fill in)
+---
 
-| Stack path | Backend key / workspace name | Owner |
-|------------|------------------------------|-------|
-| `stacks/global/cloudflare/platform` | local `terraform.tfstate` | Zones `c2pig.dev`, `0trust.dev` and baseline settings |
-| `stacks/global/cloudflare/dns` | n/a | Application DNS (iam-demo), not a platform state |
-| `stacks/global/cloudflare/access` | n/a | Application Access (iam-demo), not a platform state |
-| `stacks/global/entra/platform` | local `terraform.tfstate` | Tenant contract outputs (data-only) |
-| `stacks/global/entra/applications` | n/a | Application Entra apps (iam-demo), not platform state |
-| `stacks/global/entra/groups` | n/a | Application Entra groups (iam-demo), not platform state |
-| `stacks/global/auth0/platform` | local `terraform.tfstate` | Tenant contract outputs (OIDC discovery, data-only) |
-| `stacks/global/auth0/applications` | n/a | Application Auth0 clients (gemini-agent-poc), not platform state |
-| `stacks/envs/prod/aws/networking` | _TBD_ | |
-| `stacks/envs/prod/gcp/foundation` | _TBD_ | |
-| `stacks/envs/prod/auth0/tenant` | n/a | Application Auth0; contract is `stacks/global/auth0/platform` |
+## Operator Runbook: First-Time GCS Bootstrap & State Migration
 
-Add rows as you add stacks.
+> **Prerequisite**: Authenticate locally with `gcloud auth application-default login` using a GCP principal that has Project Owner / Storage Admin on `zerotrust-dev-c2pig`.
 
-## Bootstrap order (when implementing)
+### Step 1: Create the GCS State Bucket (Chicken-and-Egg Bootstrap)
 
-1. Create state bucket + lock table (or TFC org).
-2. Bootstrap stack with local backend once if needed, then migrate (`terraform init -migrate-state`).
-3. Document backend config in each stack `README.md` — not in this file alone.
+Because `stacks/envs/prod/gcp/foundation` now declares `backend "gcs" { bucket = "0trust-dev-tfstate" }`, create the bucket once (or target it before migrating state):
+
+```bash
+gcloud storage buckets create gs://0trust-dev-tfstate \
+  --project=zerotrust-dev-c2pig \
+  --location=us-central1 \
+  --default-storage-class=STANDARD \
+  --uniform-bucket-level-access \
+  --public-access-prevention
+
+gcloud storage buckets update gs://0trust-dev-tfstate --versioning
+```
+
+### Step 2: Migrate `gcp/foundation` Local State to GCS
+
+```bash
+cd stacks/envs/prod/gcp/foundation
+
+# Copy existing local terraform.tfstate into GCS prefix platform/gcp-foundation
+terraform init -migrate-state
+
+# Import the bootstrapped bucket into state so Terraform manages its lifecycle & IAM
+terraform import google_storage_bucket.tfstate zerotrust-dev-c2pig/0trust-dev-tfstate
+
+# Review plan carefully — confirm zero unintended destroys
+terraform plan
+terraform apply
+```
+
+### Step 3: Migrate Remaining Platform Stacks to GCS
+
+Run in each active stack that previously used local `terraform.tfstate`:
+
+```bash
+for stack in \
+  stacks/global/cloudflare/platform \
+  stacks/global/entra/platform \
+  stacks/global/auth0/platform \
+  stacks/showcase/entra-external-lab1 \
+  stacks/showcase/cross-cloud-agent-identity; do
+  (
+    cd "$stack"
+    terraform init -migrate-state
+    terraform plan
+  )
+done
+```
+
+> **Note for `stacks/showcase/entra-external-lab1`**: `moved {}` blocks automatically relocate existing state addresses into `module.entra_ciam.*` with zero resource recreation.
+
+### Step 4: Remove Duplicate Secret Shell (If Previously Applied)
+
+If the legacy duplicate secret `otlp-auth-header` existed in your prior `gcp/foundation` state and you prefer to retain it out-of-band without Terraform deleting it:
+
+```bash
+cd stacks/envs/prod/gcp/foundation
+terraform state rm 'google_secret_manager_secret.shells["otlp-auth-header"]'
+```
+
+### Step 5: Configure GitHub Repository Variables for Per-Lab OIDC Deployers
+
+Read the newly provisioned per-repo OIDC SA emails from `gcp/foundation`:
+
+```bash
+cd stacks/envs/prod/gcp/foundation
+terraform output -json lab_deployer_service_account_emails
+terraform output -raw hub_tf_deployer_service_account_email
+terraform output -raw infra_tf_deployer_service_account_email
+terraform output -raw workload_identity_provider
+```
+
+Update each repository's GitHub Actions variables/secrets:
+- Each `c2pig/0trust-lab-<slug>`: set `GCP_DEPLOYER_SERVICE_ACCOUNT` (or `GCP_SERVICE_ACCOUNT`) to `sa-deploy-<slug>@zerotrust-dev-c2pig.iam.gserviceaccount.com` and `GCP_WORKLOAD_IDENTITY_PROVIDER` to `workload_identity_provider`.
+- `c2pig/0trust.dev`: set `GCP_TF_SERVICE_ACCOUNT` to `sa-tf-0trust-dev@zerotrust-dev-c2pig.iam.gserviceaccount.com`.
+- `c2pig/managed-infrastructure`: set `GCP_TF_SERVICE_ACCOUNT` to `sa-tf-managed-infra@zerotrust-dev-c2pig.iam.gserviceaccount.com`.
+
+### Step 6: Cut Over and Retire Legacy Shared Deployer SA
+
+Once all 9 lab repos have applied `modules/cloud-run-lab` with `deployer_service_account_email = "sa-deploy-<slug>@zerotrust-dev-c2pig.iam.gserviceaccount.com"` and verified a green deployment:
+
+1. Set `enable_legacy_shared_deployer = false` in `stacks/envs/prod/gcp/foundation/terraform.tfvars`.
+2. Run `terraform plan` & `terraform apply` in `stacks/envs/prod/gcp/foundation` to remove the legacy shared `github-cloudrun-deployer` SA and project-wide `roles/run.developer`.
+
+### Step 7: Post-Migration Verification
+
+```bash
+# Confirm state objects exist in GCS with versioning enabled
+gcloud storage ls -la gs://0trust-dev-tfstate/platform/
+
+# Confirm no local state files remain uncommitted
+git status
+```

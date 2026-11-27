@@ -1,6 +1,6 @@
 # Terraform
 .terraform/
-.terraform.lock.hcl
+modules/**/.terraform.lock.hcl
 *.tfstate
 *.tfstate.*
 crash.log
@@ -10,6 +10,10 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 .terraform.tfstate.lock.info
+
+# Build artifacts
+.build/
+*.zip
 
 # Plans and local env
 *.tfplan

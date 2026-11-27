@@ -20,7 +20,7 @@ variable "zone_settings" {
   type        = map(string)
   description = "Zone setting id => value applied to every platform zone."
   default = {
-    ssl              = "full"
+    ssl              = "strict"
     min_tls_version  = "1.2"
     always_use_https = "on"
   }

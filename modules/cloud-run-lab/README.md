@@ -4,15 +4,20 @@ Provisions a zero-idle-cost **GCP Cloud Run v2** backend service for a `0trust-l
 
 ## Security & Cost Invariants
 
-- **Zero Idle Cost**: `min_instance_count = 0`, `cpu_idle = true`, no VPC connector, no Memorystore/Redis, no Cloud SQL, no GCP HTTP(S) Load Balancer.
+- **Zero Idle Cost**: `min_instance_count = 0`, `cpu_idle = true`, `request_timeout = "30s"`, `max_instance_request_concurrency = 40`, no VPC connector, no Memorystore/Redis, no Cloud SQL, no GCP HTTP(S) Load Balancer.
+- **CI Image Drift Safety**: `lifecycle { ignore_changes = [template[0].containers[0].image] }` prevents Terraform from rolling back container digests pushed by CI/CD workflows.
 - **Least-Privilege Runtime SA (`sa-lab-<slug>`)**:
   - `roles/datastore.user` for Firestore Native `kv_state` reads/writes.
   - Per-secret `roles/secretmanager.secretAccessor` bound strictly to `lab_router_secret_id` + `values(secret_env_vars)` (never project-wide).
-  - Optional per-SA `roles/iam.serviceAccountUser` for `deployer_service_account_email`.
+  - Optional per-service `roles/run.developer` and per-SA `roles/iam.serviceAccountUser` for `deployer_service_account_email` (eliminating project-wide `roles/run.developer`).
+- **Firestore Cross-Lab Isolation & `$0/mo` Free-Tier Analysis**:
+  - GCP's Always Free Firestore tier (1 GiB storage, 50k reads / 20k writes / 20k deletes per day) applies **only** to the `(default)` database.
+  - Creating separate named Firestore databases per lab would exit the free tier and incur monthly cost across all 9 labs.
+  - Labs therefore share `(default)` with strict key-prefix isolation (`lab1:*`, `lab2:*`, ...) in `KvAdapter`. Paid environments requiring hard database-level IAM isolation can set `firestore_database` to a named database ID.
 - **Direct Origin Protection**: Always mounts `LAB_ROUTER_SECRET` from Secret Manager so the container's L7 middleware enforces constant-time `X-Lab-Router-Secret` validation on `/api/*` while exempting `/healthz` for Cloud Run kubelet probes.
 - **Grafana Cloud OTLP Observability**:
   - `otlp_endpoint` (default `https://otlp-gateway-prod-ap-southeast-1.grafana.net/otlp`) is injected as `OTLP_ENDPOINT` alongside `OTEL_SERVICE_NAME` (`zerotrust-lab-<lab_slug>`) before `plain_env_vars`, allowing per-lab overrides.
-  - `otlp_auth_header_secret_id` (default `grafana-otlp-auth-header`) is mounted as `OTLP_AUTH_HEADER` before `secret_env_vars` and automatically receives a per-secret `roles/secretmanager.secretAccessor` binding for `sa-lab-<slug>`.
+  - `otlp_auth_header_secret_id` (default `grafana-otlp-auth-header`, version controlled via `otlp_auth_header_secret_version`, default `"latest"`) is mounted as `OTLP_AUTH_HEADER` before `secret_env_vars` and automatically receives a per-secret `roles/secretmanager.secretAccessor` binding for `sa-lab-<slug>`.
   - **Secret Format (`grafana-otlp-auth-header`)**: Must store `Basic <base64(instanceId:glc_token)>` (NOT `Authorization=Basic ...`).
 
 ## Usage

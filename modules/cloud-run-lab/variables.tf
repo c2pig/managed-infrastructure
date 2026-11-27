@@ -23,18 +23,24 @@ variable "lab_slug" {
 variable "service_name" {
   type        = string
   default     = ""
-  description = "Optional override for the Cloud Run service name. Defaults to 0trust-lab-<lab_slug>."
+  description = "Optional override for the Cloud Run service name. Defaults to zerotrust-lab-<lab_slug>."
 }
 
 variable "image" {
   type        = string
-  description = "Container image URI to deploy (e.g., us-central1-docker.pkg.dev/<project>/0trust-labs/<slug>:<tag>)."
+  description = "Container image URI to deploy (e.g., us-central1-docker.pkg.dev/<project>/zerotrust-labs/<slug>:<tag>)."
 }
 
 variable "environment" {
   type        = string
   default     = "production"
   description = "Runtime ENVIRONMENT value injected into the container."
+}
+
+variable "firestore_database" {
+  type        = string
+  default     = "(default)"
+  description = "Firestore Native database ID. Defaults to '(default)' to stay within GCP's Always Free tier ($0/mo); named Firestore databases incur per-operation/storage charges outside the free tier. Cross-lab isolation uses collection/document-prefix scoping on '(default)'."
 }
 
 variable "firestore_collection" {
@@ -61,6 +67,12 @@ variable "otlp_auth_header_secret_id" {
   description = "Secret Manager secret ID for the Grafana Cloud OTLP Basic auth header (mounted as OTLP_AUTH_HEADER when non-empty)."
 }
 
+variable "otlp_auth_header_secret_version" {
+  type        = string
+  default     = "latest"
+  description = "Secret Manager version for OTLP_AUTH_HEADER (set to a numeric version string to pin against unintended rotation drift)."
+}
+
 variable "plain_env_vars" {
   type        = map(string)
   default     = {}
@@ -84,6 +96,23 @@ variable "max_instances" {
   }
 }
 
+variable "request_timeout" {
+  type        = string
+  default     = "30s"
+  description = "Maximum duration a Cloud Run request is allowed to take before timing out (e.g., '30s')."
+}
+
+variable "max_instance_request_concurrency" {
+  type        = number
+  default     = 40
+  description = "Maximum number of concurrent requests routed to a single Cloud Run container instance."
+
+  validation {
+    condition     = var.max_instance_request_concurrency >= 1 && var.max_instance_request_concurrency <= 1000
+    error_message = "max_instance_request_concurrency must be between 1 and 1000."
+  }
+}
+
 variable "cpu" {
   type        = string
   default     = "1"
@@ -99,7 +128,7 @@ variable "memory" {
 variable "deployer_service_account_email" {
   type        = string
   default     = ""
-  description = "Optional GitHub Actions deployer SA email (from stacks/envs/prod/gcp/foundation). When set, grants roles/iam.serviceAccountUser scoped strictly to this lab's service account."
+  description = "Optional GitHub Actions deployer SA email (from stacks/envs/prod/gcp/foundation). When set, grants per-service roles/run.developer on this Cloud Run service and roles/iam.serviceAccountUser scoped strictly to this lab's runtime service account."
 }
 
 variable "deletion_protection" {

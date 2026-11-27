@@ -11,7 +11,14 @@ variable "cloudflare_zone_id" {
 
 variable "state_kv_namespace_id" {
   type        = string
-  description = "Shared STATE_KV namespace ID (from stacks/global/cloudflare/platform)."
+  default     = ""
+  description = "Optional production STATE_KV namespace ID (from stacks/global/cloudflare/platform). Bound to production deployments only when non-empty."
+}
+
+variable "preview_state_kv_namespace_id" {
+  type        = string
+  default     = ""
+  description = "Optional isolated preview STATE_KV namespace ID. Bound to preview deployments only when non-empty (production STATE_KV is never bound to preview)."
 }
 
 variable "pages_project_name" {
