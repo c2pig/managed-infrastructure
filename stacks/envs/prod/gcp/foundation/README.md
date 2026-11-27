@@ -11,7 +11,6 @@ Provisions the shared, zero-idle-cost GCP project, GCS Terraform remote state bu
 - **GitHub Actions WIF OIDC Lockdown**: Workload Identity Pool `github-actions-pool`, OIDC provider `github-oidc` restricted to `assertion.repository_owner == 'c2pig' && assertion.ref == 'refs/heads/main'` and an explicit allowlist of `github_lab_repos` + `github_hub_repo` + `github_infra_repo`.
   - **Per-Lab Deployer SAs (`sa-deploy-<slug>`)**: Dedicated SA per lab repo with `roles/iam.workloadIdentityUser` bound strictly to its own repository, repo-scoped `roles/artifactregistry.writer` on `zerotrust-labs`, and GCS IAM Condition restricting `roles/storage.objectAdmin` to `objects/labs/<slug>/`.
   - **Hub & Infra Terraform SAs**: `sa-tf-0trust-dev` (`objects/hub/`) and `sa-tf-managed-infra` (`objects/platform/`).
-  - **Legacy Shared SA (`github-cloudrun-deployer`)**: Gated behind `enable_legacy_shared_deployer` (default `true` for zero-downtime cutover; set `false` after all 9 lab workflows migrate to `sa-deploy-<slug>`).
 
 ## Zero Idle Cost Invariant
 
