@@ -118,12 +118,9 @@ Update each repository's GitHub Actions variables/secrets:
 - `c2pig/0trust.dev`: set `GCP_TF_SERVICE_ACCOUNT` to `sa-tf-0trust-dev@zerotrust-dev-c2pig.iam.gserviceaccount.com`.
 - `c2pig/managed-infrastructure`: set `GCP_TF_SERVICE_ACCOUNT` to `sa-tf-managed-infra@zerotrust-dev-c2pig.iam.gserviceaccount.com`.
 
-### Step 6: Cut Over and Retire Legacy Shared Deployer SA
+### Step 6: Legacy Shared Deployer SA Status
 
-Once all 9 lab repos have applied `modules/cloud-run-lab` with `deployer_service_account_email = "sa-deploy-<slug>@zerotrust-dev-c2pig.iam.gserviceaccount.com"` and verified a green deployment:
-
-1. Set `enable_legacy_shared_deployer = false` in `stacks/envs/prod/gcp/foundation/terraform.tfvars`.
-2. Run `terraform plan` & `terraform apply` in `stacks/envs/prod/gcp/foundation` to remove the legacy shared `github-cloudrun-deployer` SA and project-wide `roles/run.developer`.
+The legacy shared `github-cloudrun-deployer` SA and its project-wide `roles/run.developer` binding have been permanently retired and removed from `stacks/envs/prod/gcp/foundation` following cutover to per-lab `sa-deploy-<slug>` service accounts.
 
 ### Step 7: Post-Migration Verification
 

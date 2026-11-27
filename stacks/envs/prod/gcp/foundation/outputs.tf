@@ -43,11 +43,6 @@ output "workload_identity_provider" {
   description = "Full Workload Identity Provider resource name for google-github-actions/auth@v2."
 }
 
-output "deployer_service_account_email" {
-  value       = length(google_service_account.github_cloudrun_deployer) > 0 ? google_service_account.github_cloudrun_deployer[0].email : ""
-  description = "Legacy shared GitHub Actions keyless deployer service account email (empty when enable_legacy_shared_deployer is false)."
-}
-
 output "hub_tf_deployer_service_account_email" {
   value       = google_service_account.hub_tf_deployer.email
   description = "Dedicated GitHub Actions Terraform deployer SA email for c2pig/0trust.dev (GCS prefix hub/)."

@@ -124,12 +124,6 @@ variable "github_lab_repos" {
   }
 }
 
-variable "enable_legacy_shared_deployer" {
-  type        = bool
-  default     = false
-  description = "Keep legacy shared github-cloudrun-deployer SA and its project-wide roles/run.developer binding during zero-downtime migration to per-lab deployer SAs. Retired (false) after all 9 lab workflows cut over."
-}
-
 variable "secret_ids" {
   type = list(string)
   default = [
@@ -157,12 +151,6 @@ variable "artifact_registry_keep_count" {
     condition     = var.artifact_registry_keep_count >= 1 && var.artifact_registry_keep_count <= 10
     error_message = "artifact_registry_keep_count must be between 1 and 10."
   }
-}
-
-variable "lab_service_account_names" {
-  type        = set(string)
-  default     = []
-  description = "Optional set of fully qualified lab runtime service account resource names (projects/<project>/serviceAccounts/<email>) to grant scoped roles/iam.serviceAccountUser to legacy github-cloudrun-deployer from this stack (modules/cloud-run-lab also supports binding per lab)."
 }
 
 variable "grafana_otlp_auth_header_version" {
