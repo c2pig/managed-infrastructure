@@ -1,35 +1,52 @@
 # `managed-infrastructure` Local Architecture
 
-> **Global Ecosystem Role:** Provisions multi-cloud Terraform stacks for **All Labs (1–3)** on [`0trust.dev`](https://github.com/c2pig/0trust.dev/blob/main/docs/ECOSYSTEM_MAP.md).
+> **Global Ecosystem Role:** Provisions multi-cloud Terraform stacks and reusable modules for **All Labs (1–9)** on [`0trust.dev`](https://github.com/c2pig/0trust.dev/blob/main/docs/ECOSYSTEM_MAP.md).
 
 ```mermaid
 flowchart TB
-    TF["Modular Terraform / OpenTofu Stacks"]
-    S1["iam-zero-trust (SCIM / JIT / Entra / Okta SP)"]
-    S2["cross-cloud-trust (AWS STS OIDC + Bedrock IAM)"]
-    S3["agent-runtime (GCP Cloud Run / Vertex / MCP Proxy)"]
-    S4["cloudflare (Zones + Shared STATE_KV + DNS)"]
-    S5["showcase/entra-external-lab1 (Entra External ID CIAM + Email OTP + JIT Group)"]
-    S6["envs/prod/gcp/foundation (Project zerotrust-dev + $10/mo Budget, Firestore Native + TTL, Artifact Registry, Secret Shells, GitHub WIF OIDC)"]
-    M1["modules/cloudflare-pages-lab (Model 1 Lab Pages + KV + Optional Domain)"]
-    M2["modules/entra-external-ciam (Reusable Lab 1 CIAM + JIT Group)"]
-    M3["modules/cloud-run-lab (Zero-Idle Cloud Run v2 + Least-Privilege SA + Per-Secret IAM)"]
+    TF["Modular Terraform Stacks (GCS Remote State: 0trust-dev-tfstate)"]
 
-    TF --> S1
-    TF --> S2
-    TF --> S3
-    TF --> S4
-    TF --> S5
-    TF --> S6
-    TF --> M1
-    TF --> M2
-    TF --> M3
+    subgraph GlobalStacks ["Global Platform Stacks (stacks/global)"]
+        S_CF["cloudflare/platform<br/>(Zones + SSL Strict + Shared STATE_KV)"]
+        S_ENTRA["entra/platform<br/>(Read-Only Tenant Contract)"]
+        S_AUTH0["auth0/platform<br/>(Read-Only OIDC Contract)"]
+    end
+
+    subgraph EnvStacks ["Environment Stacks (stacks/envs/prod)"]
+        S_GCP["gcp/foundation<br/>(Project zerotrust-dev-c2pig, $10/mo Budget, GCS tfstate,<br/>Firestore Native + TTL, Artifact Registry, Secret Shells,<br/>Locked-Down GitHub WIF OIDC + Per-Lab SAs)"]
+    end
+
+    subgraph ShowcaseStacks ["Showcase Stacks (stacks/showcase)"]
+        S_CIAM["entra-external-lab1<br/>(Wraps modules/entra-external-ciam + moved blocks)"]
+        S_CC["cross-cloud-agent-identity<br/>(GCP SA -> AWS STS OIDC + Python 3.12 Lambda)"]
+    end
+
+    subgraph ReusableModules ["Reusable Modules (modules/)"]
+        M1["cloud-run-lab<br/>(Zero-Idle Cloud Run v2, Per-Service run.developer,<br/>ignore_changes image, 30s timeout, OTLP)"]
+        M2["cloudflare-pages-lab<br/>(Model 1 Lab Pages, Optional Prod/Preview KV Isolation)"]
+        M3["entra-external-ciam<br/>(Auth Code + PKCE Only, 180d Secret Expiry, JIT Group)"]
+        M4["aws-gcp-oidc-trust<br/>(GCP SA -> AWS IAM Role Web Identity Trust)"]
+    end
+
+    TF --> GlobalStacks
+    TF --> EnvStacks
+    TF --> ShowcaseStacks
+    TF --> ReusableModules
+    S_CIAM --> M3
+    S_CC --> M4
 ```
 
-- **Shared Cloudflare Platform (`stacks/global/cloudflare/platform`)**: Provisions and exports `account_id`, `zone_ids`, and the shared `state_kv_namespace_id` (`0trust-dev-state-kv`) consumed by `0trust.dev` and `0trust-lab-*` static SPA deployments.
-- **Shared GCP Foundation (`stacks/envs/prod/gcp/foundation`)**: Provisions the dedicated `0trust.dev` GCP project (`zerotrust-dev-c2pig`, display name `0trust-dev`, `auto_create_network = false`) with a `$10 USD/month` `google_billing_budget` (50%/80%/100% actual & 100% forecasted alerts), enables required APIs (`run`, `firestore`, `artifactregistry`, `secretmanager`, `iam`, `iamcredentials`, `sts`, `billingbudgets`), provisions Firestore (Native mode) `(default)` with a `google_firestore_field` background TTL policy on `kv_state.expireAt`, provisions Artifact Registry Docker repo `zerotrust-labs` (`cleanup_policy_dry_run = false`, keep 3 recent versions, delete untagged images >24h), creates Secret Manager secret shells (including `grafana-otlp-auth-header` for Grafana Cloud OTLP export, with optional write-only `secret_data_wo` provisioning via `TF_VAR_grafana_otlp_auth_header` + `TF_VAR_grafana_otlp_auth_header_version` so zero plaintext secrets enter Terraform state), and configures keyless GitHub Actions Workload Identity Federation (`github-actions-pool` / `github-oidc`, `assertion.repository_owner == 'c2pig'`) bound strictly to `c2pig/0trust-lab-*` repositories via `github-cloudrun-deployer`. All `0trust.dev` services (`modules/cloud-run-lab`) default to `gcp_project_id = "zerotrust-dev-c2pig"`.
-- **Reusable Lab Modules**:
-  - [`modules/cloud-run-lab`](../modules/cloud-run-lab/main.tf): Provisions a per-lab `google_cloud_run_v2_service` (`zerotrust-lab-<slug>`, `min_instance_count = 0`, `cpu_idle = true`, port `8080`, `/healthz` startup/liveness probes, `INGRESS_TRAFFIC_ALL`, `allUsers` `roles/run.invoker`, no VPC connector/Memorystore/GCP LB) with a dedicated least-privilege runtime SA (`sa-lab-<slug>`, `roles/datastore.user`, per-secret `roles/secretmanager.secretAccessor` always including `LAB_ROUTER_SECRET` and `OTLP_AUTH_HEADER` via `grafana-otlp-auth-header`, and optional scoped `roles/iam.serviceAccountUser` for `github-cloudrun-deployer`). Also injects `OTEL_SERVICE_NAME` (`zerotrust-lab-<slug>`) and `OTLP_ENDPOINT` (defaulting to Grafana Cloud OTLP) before caller overrides.
-  - [`modules/cloudflare-pages-lab`](../modules/cloudflare-pages-lab/main.tf) and [`modules/entra-external-ciam`](../modules/entra-external-ciam/main.tf): Allow each Model 1 `0trust-lab-*` repository to provision its Pages project (default `enable_custom_domain = false` behind `0trust-lab-router` at `lab.0trust.dev/<lab-slug>`) and lab-scoped identity resources without duplicating platform IaC.
-- **Workforce Journey CIAM Stack**: [`stacks/showcase/entra-external-lab1/`](../stacks/showcase/entra-external-lab1/README.md) provisions `0trust-dev-lab1-ciam` (`requested_access_token_version = 2`, `ENTRA_EXT_*` + `PRIVILEGED_GROUP_ID`, callbacks `https://lab.0trust.dev/api/workforce-journey/entra/callback` & `https://0trust.dev/api/workforce-journey/entra/callback`) consumed by `0trust.dev` Cloudflare Pages.
+- **GCS Remote State Control Plane (`0trust-dev-tfstate`)**: Single-region `US-CENTRAL1` Always Free GCS bucket (`uniform_bucket_level_access = true`, `public_access_prevention = "enforced"`, `versioning.enabled = true`, `prevent_destroy = true`, 30-day archived lifecycle pruning). Every platform stack (`platform/*`), hub stack (`hub/0trust-dev`), and lab stack (`labs/<slug>`) uses an isolated GCS prefix guarded by per-SA IAM Conditions. See [`docs/state-backends.md`](state-backends.md).
+- **Shared Cloudflare Platform (`stacks/global/cloudflare/platform`)**: Provisions and exports `account_id`, `zone_ids`, and the shared `state_kv_namespace_id` (`0trust-dev-state-kv`), enforcing zone security baseline `ssl = "strict"`, `min_tls_version = "1.2"`, `always_use_https = "on"`.
+- **Shared GCP Foundation (`stacks/envs/prod/gcp/foundation`)**:
+  - Provisions or adopts `zerotrust-dev-c2pig` (`prevent_destroy = true`, `auto_create_network = false`, conditional `user_project_override = !var.create_gcp_project`, mutual-exclusion check on `gcp_org_id`/`gcp_folder_id`) with `$10 USD/month` `google_billing_budget` and optional `all_updates_rule` notification channels / Pub/Sub topic.
+  - Enables required APIs (`cloudresourcemanager`, `serviceusage`, `run`, `firestore`, `artifactregistry`, `secretmanager`, `storage`, `iam`, `iamcredentials`, `sts`, `billingbudgets`).
+  - Provisions Firestore Native `(default)` (`prevent_destroy = true`) with background TTL policy on `kv_state.expireAt`, Artifact Registry Docker repo `zerotrust-labs` (keep 3 versions, delete untagged >24h), and Secret Manager shells (with optional write-only `secret_data_wo` for `grafana-otlp-auth-header`).
+  - **Keyless GitHub Actions WIF OIDC Lockdown**: `github-oidc` restricts tokens to `assertion.repository_owner == 'c2pig' && assertion.ref == 'refs/heads/main'` AND an explicit repository allowlist (`github_lab_repos` + `github_hub_repo` + `github_infra_repo`). Provisions dedicated per-lab deployer SAs (`sa-deploy-<slug>`, max 30 chars) with prefix-scoped GCS state IAM (`objects/labs/<slug>/`) and repo-scoped `roles/artifactregistry.writer`, plus `sa-tf-0trust-dev` (`objects/hub/`) and `sa-tf-managed-infra` (`objects/platform/`). Legacy shared `github-cloudrun-deployer` is gated behind `enable_legacy_shared_deployer` for zero-downtime migration.
+- **Reusable Modules (`modules/`)**:
+  - [`modules/cloud-run-lab`](../modules/cloud-run-lab/main.tf): Zero-idle Cloud Run v2 (`min_instance_count = 0`, `cpu_idle = true`, `timeout = "30s"`, `max_instance_request_concurrency = 40`, `lifecycle { ignore_changes = [template[0].containers[0].image] }`), dedicated runtime SA `sa-lab-<slug>`, per-secret `roles/secretmanager.secretAccessor`, optional pinned `otlp_auth_header_secret_version`, and per-service `roles/run.developer` + `roles/iam.serviceAccountUser` for `deployer_service_account_email`.
+  - [`modules/cloudflare-pages-lab`](../modules/cloudflare-pages-lab/main.tf): Static SPA Pages project with conditional production `STATE_KV` and isolated optional `preview_state_kv_namespace_id` (production KV is never bound to preview).
+  - [`modules/entra-external-ciam`](../modules/entra-external-ciam/main.tf): Auth Code + PKCE only (`implicit_grant` disabled), `requested_access_token_version = 2`, 180-day bounded client secret expiry (`4320h`), canonical `https://lab.0trust.dev/api/workforce-journey/entra/callback` default redirect URI.
+  - [`modules/aws-gcp-oidc-trust`](../modules/aws-gcp-oidc-trust/main.tf): Cross-cloud GCP SA → AWS IAM Role Web Identity trust with `existing_oidc_provider_arn` precondition guard.
+- **CI Validation & Security Scanning**: [`.github/workflows/terraform-ci.yml`](../.github/workflows/terraform-ci.yml) runs `terraform fmt -check -recursive`, matrix `terraform init -backend=false && terraform validate` across all 6 active stacks and 4 modules, `tflint`, and `trivy config`.
 - **Global Diagrams**: [`0trust.dev/docs/diagrams/platform_capability_zoomin.svg`](https://github.com/c2pig/0trust.dev/blob/main/docs/diagrams/platform_capability_zoomin.svg) · [`0trust.dev/docs/diagrams/workforce_journey_platform_capability_zoomin.svg`](https://github.com/c2pig/0trust.dev/blob/main/docs/diagrams/workforce_journey_platform_capability_zoomin.svg)

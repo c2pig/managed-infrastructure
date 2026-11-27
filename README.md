@@ -1,59 +1,58 @@
 # managed-infrastructure
 
 ### Multi-Cloud Platform Engineering & Zero-Trust Infrastructure as Code
-*Foundational Terraform/HCL layout powering **AWS**, **GCP**, **Cloudflare**, **Auth0**, and **Microsoft Entra** across the [0trust.dev](https://0trust.dev) enterprise ecosystem.*
+*Foundational Terraform/HCL stacks and reusable modules powering **AWS**, **GCP**, **Cloudflare**, **Auth0**, and **Microsoft Entra** across **All Labs (1–9)** of the [0trust.dev](https://0trust.dev) ecosystem.*
 
 ---
 
-[![Terraform](https://img.shields.io/badge/IaC-Terraform%20%2F%20OpenTofu-blue.svg)](#layout)
+[![Terraform](https://img.shields.io/badge/IaC-Terraform%20%2F%20OpenTofu-blue.svg)](#directory-layout)
 [![Multi-Cloud](https://img.shields.io/badge/Clouds-AWS%20%7C%20GCP%20%7C%20Cloudflare-orange.svg)](#provider-map)
 [![Identity Providers](https://img.shields.io/badge/Identity-Auth0%20%7C%20Entra-purple.svg)](#provider-map)
-[![Zero Trust](https://img.shields.io/badge/Security-Zero%20Trust%20Architecture-brightgreen.svg)](#the-ecosystem-contract)
+[![Zero Trust](https://img.shields.io/badge/Security-Zero%20Trust%20Architecture-brightgreen.svg)](#stack-operating-rules)
 
 ---
 
 ## Architectural Purpose
 
-This repository is the **infrastructure control plane** for the specialized security and AI repositories in the [`0trust.dev`](https://github.com/c2pig/0trust.dev) portfolio. 
+This repository is the **infrastructure control plane** for the [`0trust.dev`](https://github.com/c2pig/0trust.dev) hub and all 9 standalone `0trust-lab-*` repositories.
 
-Rather than deploying a monolithic, tightly-coupled Terraform state that is brittle and slow, this repository enforces **modularized, independent state stacks** that map cleanly to each operational domain.
+Rather than deploying a monolithic, tightly-coupled Terraform state, this repository enforces **modularized, independent GCS remote-state stacks** (`bucket = "0trust-dev-tfstate"`) and **reusable Terraform modules** consumed by downstream labs.
 
 ```mermaid
 flowchart TD
     subgraph Global ["Global Platform Baselines (stacks/global)"]
-        CF["Cloudflare Platform: DNS & Zero Trust Zone Baseline"]
-        Entra["Microsoft Entra: Platform Contract (Read-only)"]
-        Auth0["Auth0: Tenant OIDC Contract"]
+        CF["cloudflare/platform:<br/>Zones, SSL Strict & Shared STATE_KV"]
+        Entra["entra/platform:<br/>Tenant Contract (Read-only)"]
+        Auth0["auth0/platform:<br/>Tenant OIDC Contract (Read-only)"]
     end
 
-    subgraph Showcase ["Showcase & PoC Stacks (stacks/showcase)"]
-        CC_Stack["cross-cloud-agent-identity:<br/>GCP Service Accounts, AWS Lambda, OIDC Trust"]
-        IAM_Stack["iam-zero-trust:<br/>SCIM Directory Targets, JIT Roles"]
-        Gov_Stack["agent-governance:<br/>MCP Reverse Proxy, OTEL Sinks"]
+    subgraph Prod ["Production Foundation (stacks/envs/prod)"]
+        GCP["gcp/foundation:<br/>Project zerotrust-dev-c2pig, GCS tfstate,<br/>Firestore Native + TTL, Artifact Registry,<br/>Secret Shells & Locked-Down GitHub WIF OIDC"]
     end
 
-    subgraph Envs ["Environment Stacks (stacks/envs)"]
-        Nonprod["nonprod (aws / gcp)"]
-        Prod["prod (aws / gcp)"]
+    subgraph Showcase ["Showcase Stacks (stacks/showcase)"]
+        CIAM["entra-external-lab1:<br/>Lab 1 Entra External ID CIAM + JIT Group"]
+        CC["cross-cloud-agent-identity:<br/>GCP SA -> AWS STS OIDC + Lambda PoC"]
     end
 
-    subgraph Apps ["Downstream Application Repositories"]
-        App1["cross-cloud-agent-identity (.env)"]
-        App2["iam-demo (config.json)"]
-        App3["agent-governance (endpoints.env)"]
+    subgraph Modules ["Reusable Modules (modules/)"]
+        M_CR["cloud-run-lab (Zero-Idle Cloud Run v2)"]
+        M_CF["cloudflare-pages-lab (Static SPA + Isolated KV)"]
+        M_CIAM["entra-external-ciam (Auth Code + PKCE)"]
+        M_OIDC["aws-gcp-oidc-trust (STS Web Identity)"]
     end
 
-    CC_Stack -- "./export-env.sh" --> App1
-    IAM_Stack -- "./export-env.sh" --> App2
-    Gov_Stack -- "./export-env.sh" --> App3
+    subgraph Labs ["Downstream Repositories (All Labs 1–9 + Hub)"]
+        Hub["c2pig/0trust.dev (Hub + Router Worker)"]
+        LabRepos["c2pig/0trust-lab-* (9 Lab Repos)"]
+    end
 
-    classDef platform fill:#e8f0fe,stroke:#4285f4,stroke-width:2px;
-    classDef showcase fill:#fef7e0,stroke:#f9ab00,stroke-width:2px;
-    classDef apps fill:#e6f4ea,stroke:#34a853,stroke-width:2px;
-
-    class CF,Entra,Auth0 platform;
-    class CC_Stack,IAM_Stack,Gov_Stack showcase;
-    class App1,App2,App3 apps;
+    GCP --> LabRepos
+    CF --> Hub
+    M_CR --> LabRepos
+    M_CF --> LabRepos
+    M_CIAM --> CIAM
+    M_OIDC --> CC
 ```
 
 ---
@@ -62,44 +61,32 @@ flowchart TD
 
 ```text
 managed-infrastructure/
-├── design/               # Platform architectural specifications (Cloudflare, Entra, Auth0)
-├── docs/                 # Operational runbooks, state backend specs, import checklists
-├── modules/              # Reusable Terraform modules
-│   └── aws-gcp-oidc-trust/  # Cryptographic federation: GCP Service Account -> AWS IAM Role
-├── stacks/               # One independent remote state per subdirectory
-│   ├── global/           # Cross-environment, low-churn shared baselines
-│   │   ├── auth0/platform/       # Auth0 tenant contract (read-only OIDC)
-│   │   ├── cloudflare/platform/  # Cloudflare zone security baseline & DNS
-│   │   └── entra/platform/       # Microsoft Entra tenant contract
-│   ├── showcase/         # 1:1 mapped to portfolio application PoCs
-│   │   └── cross-cloud-agent-identity/  # AWS/GCP OIDC trust + export-env.sh
-│   └── envs/             # Standard tiered enterprise environments
-│       ├── nonprod/      # Development & staging resources (AWS / GCP)
-│       └── prod/         # Production workloads
-└── scripts/              # Automation and inventory generation helpers
+├── .github/workflows/
+│   ├── diagram-check.yml                 # Enforces docs/ARCHITECTURE.md sync on infra PRs
+│   └── terraform-ci.yml                  # fmt, matrix validate (6 stacks + 4 modules), tflint, trivy
+├── design/                               # Platform architectural specs (Cloudflare, Entra, Auth0)
+├── docs/                                 # ARCHITECTURE.md, state-backends.md, secrets.md, import-playbook.md
+├── modules/                              # Reusable Terraform modules
+│   ├── aws-gcp-oidc-trust/               # Cryptographic federation: GCP Service Account -> AWS IAM Role
+│   ├── cloud-run-lab/                    # Zero-idle Cloud Run v2 + least-privilege SA + per-service IAM
+│   ├── cloudflare-pages-lab/             # Model 1 Cloudflare Pages SPA + conditional/isolated STATE_KV
+│   └── entra-external-ciam/              # Entra External ID CIAM (Auth Code + PKCE, 180d secret, JIT group)
+├── stacks/                               # Independent GCS remote-state stacks
+│   ├── envs/
+│   │   ├── nonprod/                      # App-owned nonprod README stubs (aws, gcp, auth0)
+│   │   └── prod/
+│   │       ├── auth0/                    # App-owned README stub (contract in stacks/global/auth0/platform)
+│   │       ├── aws/                      # App-owned README stub
+│   │       └── gcp/foundation/           # Shared GCP project, GCS tfstate, Firestore, AR, Secrets, WIF OIDC
+│   ├── global/
+│   │   ├── auth0/platform/               # Auth0 tenant contract (read-only OIDC)
+│   │   ├── cloudflare/platform/          # Cloudflare zone baseline (ssl=strict) & shared STATE_KV
+│   │   └── entra/platform/               # Microsoft Entra tenant contract (read-only)
+│   └── showcase/
+│       ├── cross-cloud-agent-identity/   # AWS/GCP OIDC trust + Python 3.12 Lambda + export-env.sh
+│       └── entra-external-lab1/          # Lab 1 Entra External ID CIAM wrapper (calls modules/entra-external-ciam)
+└── scripts/                              # Automation and inventory generation helpers
 ```
-
----
-
-## The Ecosystem Contract (`export-env.sh`)
-
-Every stack in `stacks/showcase/` decouples infrastructure provisioning from application runtime logic:
-
-1. **Infrastructure Provisioning:**
-   ```bash
-   cd stacks/showcase/cross-cloud-agent-identity
-   terraform init
-   terraform apply
-   ```
-
-2. **Automated Application Contract Generation:**
-   ```bash
-   # Generates cross-cloud-agent-identity/poc/.env directly from Terraform outputs
-   ./export-env.sh
-   ```
-
-3. **Application Verification:**
-   The downstream application repo can now run its test suite against live cloud infrastructure without any manual credential copy-pasting.
 
 ---
 
@@ -107,10 +94,10 @@ Every stack in `stacks/showcase/` decouples infrastructure provisioning from app
 
 | Rule | Implementation & Rationale |
 | :--- | :--- |
-| **Independent State Boundaries** | Every subdirectory under `stacks/` maintains its own isolated Terraform state file to minimize blast radius and allow parallel applies. |
-| **Selective Provider Loading** | Stacks load only the providers they strictly require. AWS-only stacks do not initialize Google or Cloudflare providers. |
-| **Zero Secrets in Git** | No credentials, private keys, or tokens are committed. All authentication relies on Workload Identity Federation or environment variables. |
-| **Short-Lived Delegation** | Cross-cloud roles created via `modules/aws-gcp-oidc-trust` enforce a maximum 1-hour session duration with strict audience/subject claim checks. |
+| **Independent GCS State Boundaries** | Every active stack uses its own prefix in `gs://0trust-dev-tfstate` (`platform/*`, `hub/*`, `labs/*`) with per-SA IAM Conditions to minimize blast radius. |
+| **Keyless WIF OIDC Only** | Zero long-lived cloud keys in GitHub Actions. OIDC tokens are restricted to `refs/heads/main` and an explicit allowlist of `c2pig` repositories. |
+| **Zero Secrets or Live IDs in Git** | No credentials, tokens, personal emails, or live tenant/account IDs are committed. Secret versions are populated out-of-band or via Terraform write-only attributes (`secret_data_wo`). |
+| **Zero Idle Cost Invariant** | All Cloud Run services enforce `min_instance_count = 0`, `cpu_idle = true`, and no always-on VPC connectors, Redis, or GCP Load Balancers. |
 
 ---
 
@@ -118,19 +105,20 @@ Every stack in `stacks/showcase/` decouples infrastructure provisioning from app
 
 | Platform | Terraform Provider | Primary Placement |
 | :--- | :--- | :--- |
-| **AWS** | `hashicorp/aws` (~> 5.0) | `stacks/showcase/*`, `stacks/envs/<env>/aws/*` |
-| **GCP** | `hashicorp/google` (~> 5.0) | `stacks/showcase/*`, `stacks/envs/<env>/gcp/*` |
-| **Cloudflare** | `cloudflare/cloudflare` | `stacks/global/cloudflare/platform` |
-| **Auth0** | `hashicorp/http` / `auth0/auth0` | `stacks/global/auth0/platform` (contract) |
-| **Microsoft Entra** | `hashicorp/azuread` | `stacks/global/entra/platform` (contract) |
+| **AWS** | `hashicorp/aws` (`~> 5.0`) | `modules/aws-gcp-oidc-trust`, `stacks/showcase/cross-cloud-agent-identity` |
+| **GCP** | `hashicorp/google` (`>= 6.26.0, < 7.0.0` / `~> 6.0`) | `stacks/envs/prod/gcp/foundation`, `modules/cloud-run-lab`, `stacks/showcase/cross-cloud-agent-identity` |
+| **Cloudflare** | `cloudflare/cloudflare` (`~> 5.0`) | `stacks/global/cloudflare/platform`, `modules/cloudflare-pages-lab` |
+| **Auth0** | `hashicorp/http` (`~> 3.0`) | `stacks/global/auth0/platform` (read-only OIDC contract) |
+| **Microsoft Entra** | `hashicorp/azuread` (`~> 3.0`) | `stacks/global/entra/platform`, `modules/entra-external-ciam`, `stacks/showcase/entra-external-lab1` |
 
 ---
 
 ## Related Documentation
 
+- [Local Architecture & Diagram](docs/ARCHITECTURE.md)
+- [GCS State Backends & Migration Runbook](docs/state-backends.md)
+- [Secrets & Credential Management](docs/secrets.md)
+- [Import Playbook](docs/import-playbook.md)
 - [Cloudflare Design Specification](design/cloudflare.md)
 - [Microsoft Entra Design Specification](design/entra.md)
 - [Auth0 Tenant Contract Design](design/auth0.md)
-- [State Backend Strategy](docs/state-backends.md)
-- [Secrets & Credential Management](docs/secrets.md)
-- [Import Playbook](docs/import-playbook.md)

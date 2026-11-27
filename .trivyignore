@@ -1,0 +1,17 @@
+# Intentional Zero-Trust / Zero-Idle-Cost IaC Exceptions for Trivy Config Scan
+#
+# 1. Cloud Run public invoker (allUsers):
+#    Cloud Run v2 services sit behind the Cloudflare Worker router (0trust-lab-router).
+#    Direct *.run.app access is blocked fail-closed by L7 middleware enforcing a
+#    constant-time X-Lab-Router-Secret header (sourced from GCP Secret Manager).
+AVD-GCP-0068
+
+# 2. GCS tfstate bucket CMEK (customer-managed KMS key):
+#    Cloud KMS keys incur $0.06/key-version/month + operations outside the $0/mo
+#    Always Free tier. Google-managed AES-256 encryption at rest + uniform IAM +
+#    public_access_prevention=enforced + object versioning is used instead.
+AVD-GCP-0066
+
+# 3. AWS Lambda tracing / VPC / KMS in showcase PoC (cross-cloud-agent-identity):
+#    Minimal zero-cost showcase PoC demonstrating GCP->AWS STS Web Identity federation.
+AVD-AWS-0066

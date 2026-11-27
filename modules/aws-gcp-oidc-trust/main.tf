@@ -2,16 +2,6 @@
 # Establishes cryptographic trust between Google Cloud Platform (GCP) and AWS IAM.
 # Allows a specific GCP Service Account to assume an AWS IAM role via STS AssumeRoleWithWebIdentity.
 
-terraform {
-  required_version = ">= 1.5.0"
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = ">= 5.0"
-    }
-  }
-}
-
 # AWS IAM OIDC Identity Provider for Google Accounts
 # Note: Google's OIDC issuer URL is https://accounts.google.com
 resource "aws_iam_openid_connect_provider" "google_oidc" {
@@ -59,11 +49,18 @@ resource "aws_iam_role" "cross_cloud_agent_role" {
   tags = merge(
     var.tags,
     {
-      "SecurityPosture" = "ZeroTrust"
+      "SecurityPosture"  = "ZeroTrust"
       "FederationSource" = "GCP-VertexAI"
-      "ManagedBy"       = "Terraform"
+      "ManagedBy"        = "Terraform"
     }
   )
+
+  lifecycle {
+    precondition {
+      condition     = var.create_oidc_provider || var.existing_oidc_provider_arn != ""
+      error_message = "existing_oidc_provider_arn must be non-empty when create_oidc_provider is false."
+    }
+  }
 }
 
 # Optional policy attachment for target Lambda execution

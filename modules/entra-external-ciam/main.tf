@@ -7,6 +7,13 @@ resource "azuread_service_principal" "msgraph" {
   use_existing = true
 }
 
+# Microsoft Graph application permissions required for Lab 1 CIAM SCIM / JIT demo:
+# - User.ReadWrite.All: create/update/disable ephemeral lab users in the dedicated CIAM tenant.
+# - GroupMember.ReadWrite.All: add/remove lab users in the 15-minute JIT privileged security group.
+# Least-privilege note: this app MUST only be provisioned inside a dedicated, isolated Entra
+# External ID (CIAM) demo tenant (never a production workforce tenant). In production tenants,
+# replace tenant-wide Graph app roles with Administrative Unit (AU)-scoped custom roles or
+# PIM for Groups.
 locals {
   graph_app_roles = {
     "User.ReadWrite.All"        = azuread_service_principal.msgraph.app_role_ids["User.ReadWrite.All"]
@@ -23,10 +30,12 @@ resource "azuread_application" "ciam" {
     requested_access_token_version = 2
   }
 
+  # Auth Code + PKCE only — legacy OAuth implicit grant disabled.
   web {
     redirect_uris = var.redirect_uris
     implicit_grant {
-      id_token_issuance_enabled = true
+      id_token_issuance_enabled     = false
+      access_token_issuance_enabled = false
     }
   }
 
@@ -50,8 +59,9 @@ resource "azuread_service_principal" "ciam" {
 }
 
 resource "azuread_application_password" "ciam" {
-  application_id = azuread_application.ciam.id
-  display_name   = "${var.app_display_name}-pages"
+  application_id    = azuread_application.ciam.id
+  display_name      = "${var.app_display_name}-pages"
+  end_date_relative = var.client_secret_end_date_relative
 }
 
 resource "azuread_app_role_assignment" "graph_perms" {

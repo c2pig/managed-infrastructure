@@ -33,7 +33,7 @@ resource "google_service_account" "agent_sa" {
 
 data "archive_file" "lambda_dummy_zip" {
   type        = "zip"
-  output_path = "${path.module}/lambda_dummy.zip"
+  output_path = "${path.module}/.build/lambda_dummy.zip"
 
   source {
     content  = "def handler(event, context):\n    return {'statusCode': 200, 'body': 'hello world from AWS'}\n"
@@ -58,13 +58,22 @@ resource "aws_iam_role" "lambda_exec_role" {
   })
 }
 
+resource "aws_iam_role_policy_attachment" "lambda_basic_execution" {
+  role       = aws_iam_role.lambda_exec_role.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
 resource "aws_lambda_function" "target_lambda" {
   function_name    = "poc-hello-world"
   role             = aws_iam_role.lambda_exec_role.arn
   handler          = "handler.handler"
-  runtime          = "python3.11"
+  runtime          = "python3.12"
   filename         = data.archive_file.lambda_dummy_zip.output_path
   source_code_hash = data.archive_file.lambda_dummy_zip.output_base64sha256
+
+  depends_on = [
+    aws_iam_role_policy_attachment.lambda_basic_execution,
+  ]
 }
 
 # -----------------------------------------------------------------------------

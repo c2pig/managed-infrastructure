@@ -37,6 +37,11 @@ variable "gcp_folder_id" {
   type        = string
   default     = ""
   description = "Optional GCP Folder ID for project placement (mutually exclusive with gcp_org_id)."
+
+  validation {
+    condition     = !(var.gcp_org_id != "" && var.gcp_folder_id != "")
+    error_message = "gcp_org_id and gcp_folder_id are mutually exclusive; specify at most one."
+  }
 }
 
 variable "monthly_budget_usd" {
@@ -56,16 +61,46 @@ variable "gcp_budget_currency" {
   description = "ISO-4217 currency code matching the GCP Billing Account currency (e.g., USD or MYR)."
 }
 
+variable "billing_notification_channels" {
+  type        = list(string)
+  default     = []
+  description = "Optional list of Cloud Monitoring notification channel resource names for billing budget alerts."
+}
+
+variable "billing_pubsub_topic" {
+  type        = string
+  default     = ""
+  description = "Optional Pub/Sub topic resource name (projects/<project>/topics/<topic>) for programmatic billing budget notifications."
+}
+
 variable "gcp_region" {
   type        = string
   default     = "us-central1"
   description = "Free-tier eligible GCP region for Firestore Native, Artifact Registry, and Cloud Run services."
 }
 
+variable "tfstate_bucket_name" {
+  type        = string
+  default     = "0trust-dev-tfstate"
+  description = "Globally unique GCS bucket name for Terraform remote state across managed-infrastructure, 0trust.dev, and all 0trust-lab-* repositories."
+}
+
 variable "github_org" {
   type        = string
   default     = "c2pig"
   description = "GitHub repository owner allowed by the Workload Identity Federation OIDC provider attribute condition."
+}
+
+variable "github_hub_repo" {
+  type        = string
+  default     = "c2pig/0trust.dev"
+  description = "GitHub hub repository permitted to impersonate sa-tf-0trust-dev via WIF OIDC."
+}
+
+variable "github_infra_repo" {
+  type        = string
+  default     = "c2pig/managed-infrastructure"
+  description = "GitHub infrastructure repository permitted to impersonate sa-tf-managed-infra via WIF OIDC."
 }
 
 variable "github_lab_repos" {
@@ -81,12 +116,18 @@ variable "github_lab_repos" {
     "c2pig/0trust-lab-grc-compliance",
     "c2pig/0trust-lab-resilience-tabletop",
   ]
-  description = "Explicit list of c2pig/0trust-lab-* repositories permitted to impersonate github-cloudrun-deployer via WIF OIDC."
+  description = "Explicit list of c2pig/0trust-lab-* repositories permitted to impersonate their dedicated per-lab deployer SA via WIF OIDC."
 
   validation {
     condition     = alltrue([for repo in var.github_lab_repos : can(regex("^[a-zA-Z0-9-]+/0trust-lab-[a-z0-9-]+$", repo))])
     error_message = "Every entry in github_lab_repos must match <owner>/0trust-lab-<slug>."
   }
+}
+
+variable "enable_legacy_shared_deployer" {
+  type        = bool
+  default     = true
+  description = "Keep legacy shared github-cloudrun-deployer SA and its project-wide roles/run.developer binding during zero-downtime migration to per-lab deployer SAs. Set false after all 9 lab workflows cut over."
 }
 
 variable "secret_ids" {
@@ -97,10 +138,14 @@ variable "secret_ids" {
     "lab1-pam-api-token",
     "lab1-entra-ext-client-secret",
     "lab2-sn-agent-callback-token",
-    "otlp-auth-header",
     "grafana-otlp-auth-header",
   ]
   description = "Secret Manager secret shell IDs to provision (metadata only; secret versions are populated out-of-band per docs/secrets.md)."
+
+  validation {
+    condition     = contains(var.secret_ids, "grafana-otlp-auth-header")
+    error_message = "secret_ids must include \"grafana-otlp-auth-header\" for Grafana Cloud OTLP observability."
+  }
 }
 
 variable "artifact_registry_keep_count" {
@@ -117,7 +162,7 @@ variable "artifact_registry_keep_count" {
 variable "lab_service_account_names" {
   type        = set(string)
   default     = []
-  description = "Optional set of fully qualified lab runtime service account resource names (projects/<project>/serviceAccounts/<email>) to grant scoped roles/iam.serviceAccountUser to github-cloudrun-deployer from this stack (modules/cloud-run-lab also supports binding per lab)."
+  description = "Optional set of fully qualified lab runtime service account resource names (projects/<project>/serviceAccounts/<email>) to grant scoped roles/iam.serviceAccountUser to legacy github-cloudrun-deployer from this stack (modules/cloud-run-lab also supports binding per lab)."
 }
 
 variable "grafana_otlp_auth_header_version" {

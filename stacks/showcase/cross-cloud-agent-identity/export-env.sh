@@ -6,6 +6,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET_ENV="${1:-${SCRIPT_DIR}/../../../../cross-cloud-agent-identity/poc/.env}"
 
+# Ensure Terraform runs from SCRIPT_DIR regardless of the caller's working directory
+cd "${SCRIPT_DIR}"
+
 echo "Extracting Terraform state outputs from ${SCRIPT_DIR}..."
 
 if ! terraform output -json > /dev/null 2>&1; then

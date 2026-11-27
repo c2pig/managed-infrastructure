@@ -9,11 +9,24 @@ locals {
     "firestore.googleapis.com",
     "artifactregistry.googleapis.com",
     "secretmanager.googleapis.com",
+    "storage.googleapis.com",
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
     "sts.googleapis.com",
     "billingbudgets.googleapis.com",
   ])
+
+  lab_repo_slugs = {
+    for repo in var.github_lab_repos :
+    repo => trimprefix(split("/", repo)[1], "0trust-lab-")
+  }
+
+  allowed_github_repos = concat(
+    var.github_lab_repos,
+    [var.github_hub_repo, var.github_infra_repo]
+  )
+
+  allowed_repos_cel = join(", ", [for repo in local.allowed_github_repos : "'${repo}'"])
 }
 
 # 0. Dedicated GCP Project for all 0trust.dev services + $10/month Billing Budget
@@ -31,6 +44,10 @@ resource "google_project" "this" {
     managed-by  = "terraform"
     environment = "production"
     ecosystem   = "0trust-dev"
+  }
+
+  lifecycle {
+    prevent_destroy = true
   }
 }
 
@@ -91,8 +108,54 @@ resource "google_billing_budget" "monthly_cap" {
     spend_basis       = "FORECASTED_SPEND"
   }
 
+  all_updates_rule {
+    disable_default_iam_recipients   = false
+    monitoring_notification_channels = var.billing_notification_channels
+    pubsub_topic                     = var.billing_pubsub_topic != "" ? var.billing_pubsub_topic : null
+  }
+
   depends_on = [
     google_project_service.apis["billingbudgets.googleapis.com"],
+  ]
+}
+
+# 1c. GCS Remote State Bucket (Always Free single-region US-CENTRAL1, uniform IAM, versioned)
+resource "google_storage_bucket" "tfstate" {
+  project                     = local.project_id
+  name                        = var.tfstate_bucket_name
+  location                    = "US-CENTRAL1"
+  storage_class               = "STANDARD"
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+  force_destroy               = false
+
+  versioning {
+    enabled = true
+  }
+
+  lifecycle_rule {
+    condition {
+      num_newer_versions = 5
+      age                = 30
+      with_state         = "ARCHIVED"
+    }
+    action {
+      type = "Delete"
+    }
+  }
+
+  labels = {
+    managed-by  = "terraform"
+    environment = "production"
+    purpose     = "terraform-state"
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+
+  depends_on = [
+    google_project_service.apis["storage.googleapis.com"],
   ]
 }
 
@@ -102,6 +165,10 @@ resource "google_firestore_database" "default" {
   name        = "(default)"
   location_id = var.gcp_region
   type        = "FIRESTORE_NATIVE"
+
+  lifecycle {
+    prevent_destroy = true
+  }
 
   depends_on = [
     google_project_service.apis["firestore.googleapis.com"],
@@ -184,7 +251,7 @@ resource "google_secret_manager_secret_version" "grafana_otlp_auth_header" {
   secret_data_wo_version = var.grafana_otlp_auth_header_version
 }
 
-# 5. GitHub Actions Workload Identity Federation (OIDC -> GCP) + Deployer SA
+# 5. GitHub Actions Workload Identity Federation (OIDC -> GCP) + Per-Repo Least-Privilege Deployer SAs
 resource "google_iam_workload_identity_pool" "github" {
   project                   = local.project_id
   workload_identity_pool_id = "github-actions-pool"
@@ -203,15 +270,17 @@ resource "google_iam_workload_identity_pool_provider" "github_oidc" {
   workload_identity_pool_id          = google_iam_workload_identity_pool.github.workload_identity_pool_id
   workload_identity_pool_provider_id = "github-oidc"
   display_name                       = "GitHub Actions OIDC Provider"
-  description                        = "OIDC provider restricted to ${var.github_org} repositories."
+  description                        = "OIDC provider restricted to refs/heads/main on explicit ${var.github_org} allowlisted repositories."
 
-  attribute_condition = "assertion.repository_owner == '${var.github_org}'"
+  attribute_condition = "assertion.repository_owner == '${var.github_org}' && assertion.ref == 'refs/heads/main' && assertion.repository in [${local.allowed_repos_cel}]"
 
   attribute_mapping = {
     "google.subject"             = "assertion.sub"
     "attribute.actor"            = "assertion.actor"
     "attribute.repository"       = "assertion.repository"
     "attribute.repository_owner" = "assertion.repository_owner"
+    "attribute.ref"              = "assertion.ref"
+    "attribute.ref_type"         = "assertion.ref_type"
   }
 
   oidc {
@@ -219,47 +288,176 @@ resource "google_iam_workload_identity_pool_provider" "github_oidc" {
   }
 }
 
-resource "google_service_account" "github_cloudrun_deployer" {
+# 5a. Dedicated Per-Lab Deployer Service Accounts (sa-deploy-<slug>)
+resource "google_service_account" "lab_deployer" {
+  for_each = local.lab_repo_slugs
+
   project      = local.project_id
-  account_id   = "github-cloudrun-deployer"
-  display_name = "GitHub Actions Cloud Run Deployer"
-  description  = "Keyless OIDC deployer SA for ${var.github_org}/0trust-lab-* Cloud Run services."
+  account_id   = "sa-deploy-${each.value}"
+  display_name = "GitHub Actions Deployer (${each.value})"
+  description  = "Dedicated keyless OIDC deployer SA for ${each.key}."
 
   depends_on = [
     google_project_service.apis["iam.googleapis.com"],
   ]
 }
 
-# Allow deployer SA to deploy Cloud Run services/revisions
-resource "google_project_iam_member" "deployer_run_developer" {
-  project = local.project_id
-  role    = "roles/run.developer"
-  member  = "serviceAccount:${google_service_account.github_cloudrun_deployer.email}"
+resource "google_service_account_iam_member" "lab_deployer_wif" {
+  for_each = local.lab_repo_slugs
+
+  service_account_id = google_service_account.lab_deployer[each.key].name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${each.key}"
 }
 
-# Scoped Artifact Registry writer permission strictly on the 0trust-labs repository
-resource "google_artifact_registry_repository_iam_member" "deployer_ar_writer" {
+resource "google_artifact_registry_repository_iam_member" "lab_deployer_ar_writer" {
+  for_each = local.lab_repo_slugs
+
   project    = local.project_id
   location   = google_artifact_registry_repository.labs.location
   repository = google_artifact_registry_repository.labs.name
   role       = "roles/artifactregistry.writer"
-  member     = "serviceAccount:${google_service_account.github_cloudrun_deployer.email}"
+  member     = "serviceAccount:${google_service_account.lab_deployer[each.key].email}"
 }
 
-# Optional scoped ServiceAccountUser bindings for lab runtime SAs (never project-wide)
+resource "google_storage_bucket_iam_member" "lab_deployer_tfstate_object_admin" {
+  for_each = local.lab_repo_slugs
+
+  bucket = google_storage_bucket.tfstate.name
+  role   = "roles/storage.objectAdmin"
+  member = "serviceAccount:${google_service_account.lab_deployer[each.key].email}"
+
+  condition {
+    title       = "tfstate-prefix-labs-${each.value}"
+    description = "Restrict Terraform state access strictly to labs/${each.value}/ prefix."
+    expression  = "resource.name.startsWith(\"projects/_/buckets/${google_storage_bucket.tfstate.name}/objects/labs/${each.value}/\")"
+  }
+}
+
+resource "google_storage_bucket_iam_member" "lab_deployer_tfstate_bucket_reader" {
+  for_each = local.lab_repo_slugs
+
+  bucket = google_storage_bucket.tfstate.name
+  role   = "roles/storage.legacyBucketReader"
+  member = "serviceAccount:${google_service_account.lab_deployer[each.key].email}"
+}
+
+# 5b. Dedicated Hub Terraform Deployer SA (c2pig/0trust.dev -> GCS prefix hub/)
+resource "google_service_account" "hub_tf_deployer" {
+  project      = local.project_id
+  account_id   = "sa-tf-0trust-dev"
+  display_name = "GitHub Actions Terraform Deployer (0trust.dev)"
+  description  = "Keyless OIDC Terraform state & hub deployer SA for ${var.github_hub_repo}."
+
+  depends_on = [
+    google_project_service.apis["iam.googleapis.com"],
+  ]
+}
+
+resource "google_service_account_iam_member" "hub_tf_deployer_wif" {
+  service_account_id = google_service_account.hub_tf_deployer.name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${var.github_hub_repo}"
+}
+
+resource "google_storage_bucket_iam_member" "hub_tf_deployer_tfstate_object_admin" {
+  bucket = google_storage_bucket.tfstate.name
+  role   = "roles/storage.objectAdmin"
+  member = "serviceAccount:${google_service_account.hub_tf_deployer.email}"
+
+  condition {
+    title       = "tfstate-prefix-hub"
+    description = "Restrict Terraform state access strictly to hub/ prefix."
+    expression  = "resource.name.startsWith(\"projects/_/buckets/${google_storage_bucket.tfstate.name}/objects/hub/\")"
+  }
+}
+
+resource "google_storage_bucket_iam_member" "hub_tf_deployer_tfstate_bucket_reader" {
+  bucket = google_storage_bucket.tfstate.name
+  role   = "roles/storage.legacyBucketReader"
+  member = "serviceAccount:${google_service_account.hub_tf_deployer.email}"
+}
+
+# 5c. Dedicated Platform Infra Terraform Deployer SA (c2pig/managed-infrastructure -> GCS prefix platform/)
+resource "google_service_account" "infra_tf_deployer" {
+  project      = local.project_id
+  account_id   = "sa-tf-managed-infra"
+  display_name = "GitHub Actions Terraform Deployer (managed-infrastructure)"
+  description  = "Keyless OIDC Terraform state & platform deployer SA for ${var.github_infra_repo}."
+
+  depends_on = [
+    google_project_service.apis["iam.googleapis.com"],
+  ]
+}
+
+resource "google_service_account_iam_member" "infra_tf_deployer_wif" {
+  service_account_id = google_service_account.infra_tf_deployer.name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${var.github_infra_repo}"
+}
+
+resource "google_storage_bucket_iam_member" "infra_tf_deployer_tfstate_object_admin" {
+  bucket = google_storage_bucket.tfstate.name
+  role   = "roles/storage.objectAdmin"
+  member = "serviceAccount:${google_service_account.infra_tf_deployer.email}"
+
+  condition {
+    title       = "tfstate-prefix-platform"
+    description = "Restrict Terraform state access strictly to platform/ prefix."
+    expression  = "resource.name.startsWith(\"projects/_/buckets/${google_storage_bucket.tfstate.name}/objects/platform/\")"
+  }
+}
+
+resource "google_storage_bucket_iam_member" "infra_tf_deployer_tfstate_bucket_reader" {
+  bucket = google_storage_bucket.tfstate.name
+  role   = "roles/storage.legacyBucketReader"
+  member = "serviceAccount:${google_service_account.infra_tf_deployer.email}"
+}
+
+# 5d. Legacy Shared Deployer SA (gated for zero-downtime cutover to per-lab sa-deploy-<slug>)
+resource "google_service_account" "github_cloudrun_deployer" {
+  count = var.enable_legacy_shared_deployer ? 1 : 0
+
+  project      = local.project_id
+  account_id   = "github-cloudrun-deployer"
+  display_name = "GitHub Actions Cloud Run Deployer (Legacy Shared)"
+  description  = "Legacy shared OIDC deployer SA for ${var.github_org}/0trust-lab-* Cloud Run services. Disable after cutover to sa-deploy-<slug>."
+
+  depends_on = [
+    google_project_service.apis["iam.googleapis.com"],
+  ]
+}
+
+resource "google_project_iam_member" "deployer_run_developer" {
+  count = var.enable_legacy_shared_deployer ? 1 : 0
+
+  project = local.project_id
+  role    = "roles/run.developer"
+  member  = "serviceAccount:${google_service_account.github_cloudrun_deployer[0].email}"
+}
+
+resource "google_artifact_registry_repository_iam_member" "deployer_ar_writer" {
+  count = var.enable_legacy_shared_deployer ? 1 : 0
+
+  project    = local.project_id
+  location   = google_artifact_registry_repository.labs.location
+  repository = google_artifact_registry_repository.labs.name
+  role       = "roles/artifactregistry.writer"
+  member     = "serviceAccount:${google_service_account.github_cloudrun_deployer[0].email}"
+}
+
 resource "google_service_account_iam_member" "deployer_act_as_lab" {
-  for_each = var.lab_service_account_names
+  for_each = var.enable_legacy_shared_deployer ? var.lab_service_account_names : toset([])
 
   service_account_id = each.value
   role               = "roles/iam.serviceAccountUser"
-  member             = "serviceAccount:${google_service_account.github_cloudrun_deployer.email}"
+  member             = "serviceAccount:${google_service_account.github_cloudrun_deployer[0].email}"
 }
 
-# Bind Workload Identity User strictly to the explicit list of c2pig/0trust-lab-* repos
 resource "google_service_account_iam_member" "github_wif_binding" {
-  for_each = toset(var.github_lab_repos)
+  for_each = var.enable_legacy_shared_deployer ? toset(var.github_lab_repos) : toset([])
 
-  service_account_id = google_service_account.github_cloudrun_deployer.name
+  service_account_id = google_service_account.github_cloudrun_deployer[0].name
   role               = "roles/iam.workloadIdentityUser"
   member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${each.value}"
 }

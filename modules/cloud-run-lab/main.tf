@@ -9,6 +9,7 @@ locals {
       FIRESTORE_COLLECTION = var.firestore_collection
       OTEL_SERVICE_NAME    = local.resolved_service_name
     },
+    var.firestore_database != "(default)" ? { FIRESTORE_DATABASE = var.firestore_database } : {},
     var.otlp_endpoint != "" ? { OTLP_ENDPOINT = var.otlp_endpoint } : {},
     var.plain_env_vars
   )
@@ -43,7 +44,13 @@ resource "google_service_account" "lab" {
   description  = "Least-privilege runtime identity for Cloud Run service ${local.resolved_service_name}."
 }
 
-# Firestore Native read/write access (no admin/owner roles)
+# Firestore Native read/write access (no admin/owner roles).
+# NOTE on cross-lab Firestore isolation & $0/mo free-tier analysis:
+# GCP's Always Free Firestore quota (1 GiB storage, 50k reads / 20k writes / 20k deletes per day)
+# applies ONLY to the '(default)' database. Provisioning a separate named Firestore database per lab
+# would exit the free tier and incur monthly charges across 9 labs. Labs therefore share '(default)'
+# with strict application-level key-prefix isolation (e.g., lab1:*, lab2:*, ...) enforced in KvAdapter.
+# Callers requiring hard database-level isolation in paid environments may override var.firestore_database.
 resource "google_project_iam_member" "datastore_user" {
   project = var.gcp_project_id
   role    = "roles/datastore.user"
@@ -81,7 +88,9 @@ resource "google_cloud_run_v2_service" "lab" {
   labels              = local.effective_labels
 
   template {
-    service_account = google_service_account.lab.email
+    service_account                  = google_service_account.lab.email
+    timeout                          = var.request_timeout
+    max_instance_request_concurrency = var.max_instance_request_concurrency
 
     scaling {
       min_instance_count = 0
@@ -141,7 +150,7 @@ resource "google_cloud_run_v2_service" "lab" {
           value_source {
             secret_key_ref {
               secret  = env.value
-              version = "latest"
+              version = env.key == "OTLP_AUTH_HEADER" ? var.otlp_auth_header_secret_version : "latest"
             }
           }
         }
@@ -149,10 +158,28 @@ resource "google_cloud_run_v2_service" "lab" {
     }
   }
 
+  lifecycle {
+    ignore_changes = [
+      template[0].containers[0].image,
+    ]
+  }
+
   depends_on = [
     google_project_iam_member.datastore_user,
     google_secret_manager_secret_iam_member.secret_accessor,
   ]
+}
+
+# Scoped per-service roles/run.developer so each lab's dedicated deployer SA
+# (sa-deploy-<slug>) can deploy revisions ONLY to its own Cloud Run service.
+resource "google_cloud_run_v2_service_iam_member" "deployer_run_developer" {
+  count = var.deployer_service_account_email != "" ? 1 : 0
+
+  project  = var.gcp_project_id
+  location = var.gcp_region
+  name     = google_cloud_run_v2_service.lab.name
+  role     = "roles/run.developer"
+  member   = "serviceAccount:${var.deployer_service_account_email}"
 }
 
 # Public HTTP invoker so Cloudflare Workers (0trust-lab-router) can reach Cloud Run

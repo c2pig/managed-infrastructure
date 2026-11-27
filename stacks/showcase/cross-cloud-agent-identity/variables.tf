@@ -16,15 +16,3 @@ variable "gcp_region" {
   default     = "us-central1"
   description = "Google Cloud Region for Vertex AI and Cloud Run"
 }
-
-variable "auth0_domain" {
-  type        = string
-  default     = "dev-tenant.us.auth0.com"
-  description = "Auth0 tenant domain for user JWT validation"
-}
-
-variable "auth0_audience" {
-  type        = string
-  default     = "https://api.0trust.dev"
-  description = "Auth0 API audience identifier"
-}

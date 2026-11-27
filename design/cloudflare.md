@@ -83,18 +83,18 @@ Team domain (documented constant, not a Terraform resource yet): `c2pig.cloudfla
 
 | Item | Value |
 |------|--------|
-| Account | `8c9754c0369355205dc5bbd30dc023f3` (standard) |
-| Zone `c2pig.dev` | `25d17474fc353975980861e5feaede6a` — Free, active, NS `coen` / `vita` |
-| Zone `0trust.dev` | `887eb432b70c1fe1324f0b03aba1f23c` — Free, active, **no DNS records** |
+| Account | `<CLOUDFLARE_ACCOUNT_ID>` (standard) |
+| Zone `c2pig.dev` | `<C2PIG_DEV_ZONE_ID>` — Free, active, NS `coen` / `vita` |
+| Zone `0trust.dev` | `<0TRUST_DEV_ZONE_ID>` — Free, active |
 | Access org | `c2pig.cloudflareaccess.com`; `strict_service_token_auth` true; no tunnels; no service tokens |
 
 **DNS on `c2pig.dev` (application records — not managed here):**
 
 | Record | Target | Record ID |
 |--------|--------|-----------|
-| `pam.c2pig.dev` | `cname.vercel-dns.com` (proxied) | `99a600f309fe61057acb352016b0e770` |
-| `payments.c2pig.dev` | `cname.vercel-dns.com` (proxied) | `950e42b61a7d37b4f88ae5118bedc311` |
-| `payments.iam.c2pig.dev` | `cname.vercel-dns.com` (proxied) | `cf4531212414a223a40bdeaed72c6fd5` |
+| `pam.c2pig.dev` | `cname.vercel-dns.com` (proxied) | `<DNS_RECORD_ID_PAM>` |
+| `payments.c2pig.dev` | `cname.vercel-dns.com` (proxied) | `<DNS_RECORD_ID_PAYMENTS>` |
+| `payments.iam.c2pig.dev` | `cname.vercel-dns.com` (proxied) | `<DNS_RECORD_ID_PAYMENTS_IAM>` |
 
 `pam` and `payments` match iam-demo `dns_hostnames`. `payments.iam.c2pig.dev` is extra (no Access app).
 
@@ -104,10 +104,10 @@ Team domain (documented constant, not a Terraform resource yet): `c2pig.cloudfla
 
 | IdP ID | Client ID | Used by live Access apps? | In iam-demo state? |
 |--------|-----------|----------------------------|--------------------|
-| `9e7019cb-a292-4b13-afcd-0483ce6a3484` | `e6f55169-b828-4f99-a10d-2586e269e327` | Yes | No |
-| `991e3fc6-0367-4d80-bf6b-0c5b6f0f8edf` | `51d6022a-cc59-4299-94c3-398efda2399c` | No | Yes (`module.cloudflare_idp`) |
+| `<CF_IDP_ID_LIVE>` | `<ENTRA_CLIENT_ID_LIVE>` | Yes | No |
+| `<CF_IDP_ID_TF>` | `<ENTRA_CLIENT_ID_TF>` | No | Yes (`module.cloudflare_idp`) |
 
-Lab state tracks the IdP only. Access apps and DNS records exist in Cloudflare and are not in that state. Live payments policy group `ea40a943-048a-4e4d-bc14-88a6fb4f9fa4` does not match the lab output `payments_privileged_group_object_id` (`f653f9db-...`). Reconcile in iam-demo before the next app apply.
+Lab state tracks the IdP only. Access apps and DNS records exist in Cloudflare and are not in that state. Live payments policy group `<ENTRA_GROUP_ID_LIVE>` does not match the lab output `payments_privileged_group_object_id` (`<ENTRA_GROUP_ID_TF>`). Reconcile in iam-demo before the next app apply.
 
 Orphan Worker `long-flower-4044` has no routes. Leave it out of platform Terraform.
 
@@ -126,7 +126,7 @@ After `terraform apply` in `stacks/global/cloudflare/platform`:
 
 | Setting | Target | Why |
 |---------|--------|-----|
-| `ssl` | `full` | Matches current mode; origin is HTTPS (Vercel) |
+| `ssl` | `strict` | Enforces full TLS certificate validation against HTTPS origins (Cloudflare Pages, Cloud Run, Vercel) |
 | `min_tls_version` | `1.2` | Live value was `1.0` |
 | `always_use_https` | `on` | Live value was `off` |
 
