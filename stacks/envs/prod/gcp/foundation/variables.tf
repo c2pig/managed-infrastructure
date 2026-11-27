@@ -126,8 +126,8 @@ variable "github_lab_repos" {
 
 variable "enable_legacy_shared_deployer" {
   type        = bool
-  default     = true
-  description = "Keep legacy shared github-cloudrun-deployer SA and its project-wide roles/run.developer binding during zero-downtime migration to per-lab deployer SAs. Set false after all 9 lab workflows cut over."
+  default     = false
+  description = "Keep legacy shared github-cloudrun-deployer SA and its project-wide roles/run.developer binding during zero-downtime migration to per-lab deployer SAs. Retired (false) after all 9 lab workflows cut over."
 }
 
 variable "secret_ids" {
