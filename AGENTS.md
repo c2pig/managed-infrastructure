@@ -1,9 +1,4 @@
-# Agent & Contributor Instructions (`managed-infrastructure`)
-
-## Two-Way Architecture Diagram Sync
-
-This repository provisions the multi-cloud Terraform stacks and reusable modules powering **All Labs (1–9)** on [`0trust.dev`](https://github.com/c2pig/0trust.dev/blob/main/docs/ECOSYSTEM_MAP.md).
-
-Whenever you modify Terraform stacks, modules, or Cloudflare configs:
-1. **Local Sync**: Update [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) in the same Pull Request (enforced by [`.github/workflows/diagram-check.yml`](.github/workflows/diagram-check.yml)).
-2. **Global Sync**: If stack outputs, IAM/OIDC trust boundaries, or hosted endpoints change, also update `docs/diagrams/platform_capability_zoomin.svg` and the affected `docs/diagrams/lab*_platform_capability_zoomin.svg` in [`c2pig/0trust.dev`](https://github.com/c2pig/0trust.dev).
+# `managed-infrastructure` (Multi-Cloud Terraform for Labs 1–9)
+Local: `docs/ARCHITECTURE.md`.
+Global sync targets in `c2pig/0trust.dev`: `docs/diagrams/platform_capability_zoomin.svg`, affected `docs/diagrams/lab*_platform_capability_zoomin.svg` (when stack outputs, IAM/OIDC trust boundaries, or hosted endpoints change).
+Follow `0trust.dev/AGENTS.md` for scoped diagram sync and PR/merge rules.
