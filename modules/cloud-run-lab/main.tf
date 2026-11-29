@@ -1,6 +1,8 @@
 locals {
-  resolved_service_name = var.service_name != "" ? var.service_name : "zerotrust-lab-${var.lab_slug}"
-  service_account_id    = "sa-lab-${var.lab_slug}"
+  resolved_service_name                   = var.service_name != "" ? var.service_name : "zerotrust-lab-${var.lab_slug}"
+  service_account_id                      = "sa-lab-${var.lab_slug}"
+  resolved_quarantine_target_sa_id        = var.quarantine_target_sa_id != "" ? var.quarantine_target_sa_id : "sa-${substr(var.lab_slug, 0, 20)}-agent"
+  resolved_quarantine_target_display_name = var.quarantine_target_sa_display_name != "" ? var.quarantine_target_sa_display_name : "Agent Runtime Sandbox Quarantine Target (${var.lab_slug})"
 
   effective_plain_env_vars = merge(
     {
@@ -11,6 +13,14 @@ locals {
     },
     var.firestore_database != "(default)" ? { FIRESTORE_DATABASE = var.firestore_database } : {},
     var.otlp_endpoint != "" ? { OTLP_ENDPOINT = var.otlp_endpoint } : {},
+    var.enable_vertex_ai ? {
+      GCP_PROJECT_ID = var.gcp_project_id
+      GCP_REGION     = var.gcp_region
+      VERTEX_MODEL   = var.vertex_model
+    } : {},
+    var.enable_quarantine_target_sa ? {
+      AGENT_RUNTIME_SA_EMAIL = google_service_account.quarantine_target[0].email
+    } : {},
     var.plain_env_vars
   )
 
@@ -75,6 +85,36 @@ resource "google_service_account_iam_member" "deployer_act_as" {
   service_account_id = google_service_account.lab.name
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${var.deployer_service_account_email}"
+}
+
+# Optional Vertex AI user role for labs running Gemini runtime inference.
+resource "google_project_iam_member" "vertex_ai_user" {
+  count = var.enable_vertex_ai ? 1 : 0
+
+  project = var.gcp_project_id
+  role    = "roles/aiplatform.user"
+  member  = "serviceAccount:${google_service_account.lab.email}"
+}
+
+# Optional disposable sandbox agent SA with zero project-wide permissions.
+# Exists solely as a Tier-2 IAM quarantine target (disable/enable).
+resource "google_service_account" "quarantine_target" {
+  count = var.enable_quarantine_target_sa ? 1 : 0
+
+  project      = var.gcp_project_id
+  account_id   = local.resolved_quarantine_target_sa_id
+  display_name = local.resolved_quarantine_target_display_name
+  description  = "Disposable sandbox agent SA for ${local.resolved_service_name} Tier-2 IAM quarantine (zero project permissions)."
+}
+
+# Strictly resource-scoped ServiceAccountAdmin so the lab runtime SA can
+# disable/re-enable ONLY the disposable quarantine target SA (never project-wide).
+resource "google_service_account_iam_member" "quarantine_target_admin" {
+  count = var.enable_quarantine_target_sa ? 1 : 0
+
+  service_account_id = google_service_account.quarantine_target[0].name
+  role               = "roles/iam.serviceAccountAdmin"
+  member             = "serviceAccount:${google_service_account.lab.email}"
 }
 
 # Cloud Run v2 Service — Zero Idle Cost (min_instance_count = 0, cpu_idle = true,
@@ -166,7 +206,9 @@ resource "google_cloud_run_v2_service" "lab" {
 
   depends_on = [
     google_project_iam_member.datastore_user,
+    google_project_iam_member.vertex_ai_user,
     google_secret_manager_secret_iam_member.secret_accessor,
+    google_service_account_iam_member.quarantine_target_admin,
   ]
 }
 

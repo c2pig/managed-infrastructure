@@ -10,6 +10,8 @@ Provisions a zero-idle-cost **GCP Cloud Run v2** backend service for a `0trust-l
   - `roles/datastore.user` for Firestore Native `kv_state` reads/writes.
   - Per-secret `roles/secretmanager.secretAccessor` bound strictly to `lab_router_secret_id` + `values(secret_env_vars)` (never project-wide).
   - Optional per-service `roles/run.developer` and per-SA `roles/iam.serviceAccountUser` for `deployer_service_account_email` (eliminating project-wide `roles/run.developer`).
+  - Optional Vertex AI (`enable_vertex_ai = true`): grants `roles/aiplatform.user` on `var.gcp_project_id` and injects `GCP_PROJECT_ID`, `GCP_REGION`, and `VERTEX_MODEL` (`gemini-2.5-flash-lite` default).
+  - Optional Tier-2 Quarantine Target SA (`enable_quarantine_target_sa = true`): provisions a disposable sandbox agent SA (e.g., `sa-lab3-agent-runtime`) with zero project-wide permissions, grants `sa-lab-<slug>` `roles/iam.serviceAccountAdmin` **scoped strictly to that disposable SA resource**, and injects `AGENT_RUNTIME_SA_EMAIL`.
 - **Firestore Cross-Lab Isolation & `$0/mo` Free-Tier Analysis**:
   - GCP's Always Free Firestore tier (1 GiB storage, 50k reads / 20k writes / 20k deletes per day) applies **only** to the `(default)` database.
   - Creating separate named Firestore databases per lab would exit the free tier and incur monthly cost across all 9 labs.

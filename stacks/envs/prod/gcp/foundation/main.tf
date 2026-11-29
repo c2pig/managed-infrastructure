@@ -14,6 +14,7 @@ locals {
     "iamcredentials.googleapis.com",
     "sts.googleapis.com",
     "billingbudgets.googleapis.com",
+    "aiplatform.googleapis.com",
   ])
 
   lab_repo_slugs = {
