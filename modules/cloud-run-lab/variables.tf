@@ -142,3 +142,38 @@ variable "labels" {
   default     = {}
   description = "Optional labels merged onto the Cloud Run service."
 }
+
+variable "enable_vertex_ai" {
+  type        = bool
+  default     = false
+  description = "When true, grants roles/aiplatform.user to the lab runtime SA on var.gcp_project_id and injects GCP_PROJECT_ID, GCP_REGION, and VERTEX_MODEL into Cloud Run."
+}
+
+variable "vertex_model" {
+  type        = string
+  default     = "gemini-2.5-flash-lite"
+  description = "Vertex AI Gemini model ID injected as VERTEX_MODEL when enable_vertex_ai is true."
+}
+
+variable "enable_quarantine_target_sa" {
+  type        = bool
+  default     = false
+  description = "When true, provisions a disposable sandbox agent service account with zero project-wide permissions and grants the lab runtime SA roles/iam.serviceAccountAdmin scoped strictly to that service account."
+}
+
+variable "quarantine_target_sa_id" {
+  type        = string
+  default     = ""
+  description = "Optional GCP service account ID for the disposable quarantine target SA (6-30 chars). Defaults to sa-<lab_slug>-agent when enable_quarantine_target_sa is true."
+
+  validation {
+    condition     = var.quarantine_target_sa_id == "" || can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.quarantine_target_sa_id))
+    error_message = "quarantine_target_sa_id must be 6-30 characters, start with a lowercase letter, contain only lowercase letters, digits, or hyphens, and end with an alphanumeric character."
+  }
+}
+
+variable "quarantine_target_sa_display_name" {
+  type        = string
+  default     = ""
+  description = "Optional display name for the disposable quarantine target service account."
+}
