@@ -173,3 +173,14 @@ variable "grafana_otlp_auth_header" {
   default     = ""
   description = "Write-only Grafana Cloud OTLP Authorization header (format: Basic <base64(instanceId:glc_token)>). Supply via TF_VAR_grafana_otlp_auth_header; never stored in state or committed to Git."
 }
+
+variable "lab1_jwt_secret_version" {
+  type        = number
+  default     = 0
+  description = "Write-only version counter for lab1-jwt-secret. Set >= 1 (e.g. TF_VAR_lab1_jwt_secret_version=1) to ephemerally generate and write a 32-byte (64-hex-char) signing key without storing it in Terraform state; increment to rotate."
+
+  validation {
+    condition     = var.lab1_jwt_secret_version >= 0
+    error_message = "lab1_jwt_secret_version must be >= 0."
+  }
+}

@@ -252,6 +252,21 @@ resource "google_secret_manager_secret_version" "grafana_otlp_auth_header" {
   secret_data_wo_version = var.grafana_otlp_auth_header_version
 }
 
+# 4c. Optional ephemeral + write-only version for lab1-jwt-secret (zero plaintext in terraform.tfstate)
+ephemeral "random_bytes" "lab1_jwt_secret" {
+  count = var.lab1_jwt_secret_version > 0 ? 1 : 0
+
+  length = 32
+}
+
+resource "google_secret_manager_secret_version" "lab1_jwt_secret" {
+  count = var.lab1_jwt_secret_version > 0 ? 1 : 0
+
+  secret                 = google_secret_manager_secret.shells["lab1-jwt-secret"].id
+  secret_data_wo         = ephemeral.random_bytes.lab1_jwt_secret[0].hex
+  secret_data_wo_version = var.lab1_jwt_secret_version
+}
+
 # 5. GitHub Actions Workload Identity Federation (OIDC -> GCP) + Per-Repo Least-Privilege Deployer SAs
 resource "google_iam_workload_identity_pool" "github" {
   project                   = local.project_id
