@@ -23,10 +23,11 @@ resource "okta_idp_oidc" "entra_security_pass" {
   user_info_binding     = "HTTP-REDIRECT"
   issuer_url            = "https://${var.entra_ext_tenant_id}.ciamlogin.com/${var.entra_ext_tenant_id}/v2.0"
 
-  client_id     = data.terraform_remote_state.entra_applications.outputs.okta_federation_client_id
-  client_secret = data.terraform_remote_state.entra_applications.outputs.okta_federation_client_secret
-  scopes        = ["openid", "profile", "email"]
-  protocol_type = "OIDC"
+  client_id               = data.terraform_remote_state.entra_applications.outputs.okta_federation_client_id
+  client_secret           = data.terraform_remote_state.entra_applications.outputs.okta_federation_client_secret
+  scopes                  = ["openid", "profile", "email"]
+  protocol_type           = "OIDC"
+  request_signature_scope = "NONE"
 
   provisioning_action = "AUTO"
   groups_action       = "ASSIGN"
