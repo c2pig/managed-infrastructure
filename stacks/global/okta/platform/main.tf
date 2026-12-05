@@ -1,0 +1,86 @@
+data "terraform_remote_state" "entra_applications" {
+  backend = "gcs"
+  config = {
+    bucket = "0trust-dev-tfstate"
+    prefix = "platform/entra-applications"
+  }
+}
+
+resource "okta_group" "temp_security_pass" {
+  name        = "temp-security-pass"
+  description = "12-hour Security Pass visitors JIT-provisioned via Entra External ID"
+}
+
+resource "okta_idp_oidc" "entra_security_pass" {
+  name                  = "Entra Security Pass"
+  authorization_url     = "https://${var.entra_ext_subdomain}.ciamlogin.com/${var.entra_ext_tenant_id}/oauth2/v2.0/authorize"
+  authorization_binding = "HTTP-REDIRECT"
+  token_url             = "https://${var.entra_ext_subdomain}.ciamlogin.com/${var.entra_ext_tenant_id}/oauth2/v2.0/token"
+  token_binding         = "HTTP-POST"
+  jwks_url              = "https://${var.entra_ext_subdomain}.ciamlogin.com/${var.entra_ext_tenant_id}/discovery/v2.0/keys"
+  jwks_binding          = "HTTP-REDIRECT"
+  user_info_url         = "https://graph.microsoft.com/oidc/userinfo"
+  user_info_binding     = "HTTP-REDIRECT"
+  issuer_url            = "https://${var.entra_ext_tenant_id}.ciamlogin.com/${var.entra_ext_tenant_id}/v2.0"
+
+  client_id     = data.terraform_remote_state.entra_applications.outputs.okta_federation_client_id
+  client_secret = data.terraform_remote_state.entra_applications.outputs.okta_federation_client_secret
+  scopes        = ["openid", "profile", "email"]
+  protocol_type = "OIDC"
+
+  provisioning_action = "AUTO"
+  groups_action       = "ASSIGN"
+  groups_assignment   = [okta_group.temp_security_pass.id]
+  profile_master      = false
+  username_template   = "idpuser.email"
+  account_link_action = "AUTO"
+}
+
+data "okta_policy" "idp_discovery" {
+  name = "Idp Discovery Policy"
+  type = "IDP_DISCOVERY"
+}
+
+resource "okta_policy_rule_idp_discovery" "entra_security_pass" {
+  policy_id          = data.okta_policy.idp_discovery.id
+  name               = "Route Visitors to Entra Security Pass"
+  status             = "ACTIVE"
+  priority           = 1
+  network_connection = "ANYWHERE"
+
+  idp_providers {
+    id   = okta_idp_oidc.entra_security_pass.id
+    type = "OIDC"
+  }
+}
+
+resource "okta_app_oauth" "cloudflare_access" {
+  label                      = "cloudflare-access"
+  type                       = "web"
+  grant_types                = ["authorization_code"]
+  response_types             = ["code"]
+  redirect_uris              = [var.cloudflare_access_callback_uri]
+  token_endpoint_auth_method = "client_secret_basic"
+
+  groups_claim {
+    type        = "FILTER"
+    filter_type = "EQUALS"
+    name        = "groups"
+    value       = okta_group.temp_security_pass.name
+  }
+}
+
+resource "okta_app_group_assignment" "cloudflare_access_temp_pass" {
+  app_id   = okta_app_oauth.cloudflare_access.id
+  group_id = okta_group.temp_security_pass.id
+}
+
+resource "okta_app_bookmark" "workforce_journey" {
+  label = "0trust.dev Lab 1 — Workforce Identity"
+  url   = var.lab1_url
+}
+
+resource "okta_app_group_assignment" "workforce_journey_temp_pass" {
+  app_id   = okta_app_bookmark.workforce_journey.id
+  group_id = okta_group.temp_security_pass.id
+}
