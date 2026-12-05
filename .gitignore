@@ -33,3 +33,7 @@ terraform.tfvars
 # Sensitive exports (inventory dumps, cf-terraforming output with tokens)
 **/imports/raw/**
 secrets/
+
+# Cloudflare Workers
+node_modules/
+.wrangler/

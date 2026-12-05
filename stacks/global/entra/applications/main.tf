@@ -210,3 +210,53 @@ resource "msgraph_resource_action" "attach_okta_federation" {
     appId         = azuread_application.okta_federation.client_id
   }
 }
+
+# Dedicated least-privilege SP for the 12-Hour Campus Cleanup Cloudflare Worker
+# (Phase 4: User.ReadWrite.All only, bounded 180d client secret).
+locals {
+  campus_cleanup_app_roles = {
+    "User.ReadWrite.All" = azuread_service_principal.msgraph.app_role_ids["User.ReadWrite.All"]
+  }
+}
+
+resource "azuread_application" "campus_cleanup" {
+  display_name     = "0trust-campus-cleanup"
+  sign_in_audience = "AzureADMyOrg"
+  owners           = [data.azuread_client_config.current.object_id]
+
+  api {
+    requested_access_token_version = 2
+  }
+
+  required_resource_access {
+    resource_app_id = data.azuread_application_published_app_ids.well_known.result["MicrosoftGraph"]
+
+    dynamic "resource_access" {
+      for_each = local.campus_cleanup_app_roles
+      content {
+        id   = resource_access.value
+        type = "Role"
+      }
+    }
+  }
+}
+
+resource "azuread_service_principal" "campus_cleanup" {
+  client_id                    = azuread_application.campus_cleanup.client_id
+  app_role_assignment_required = false
+  owners                       = [data.azuread_client_config.current.object_id]
+}
+
+resource "azuread_app_role_assignment" "campus_cleanup" {
+  for_each = local.campus_cleanup_app_roles
+
+  app_role_id         = each.value
+  principal_object_id = azuread_service_principal.campus_cleanup.object_id
+  resource_object_id  = azuread_service_principal.msgraph.object_id
+}
+
+resource "azuread_application_password" "campus_cleanup" {
+  application_id    = azuread_application.campus_cleanup.id
+  display_name      = "0trust-campus-cleanup-msgraph"
+  end_date_relative = var.client_secret_end_date_relative
+}

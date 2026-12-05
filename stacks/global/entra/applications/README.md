@@ -14,3 +14,8 @@ Because `hashicorp/azuread` lacks `authenticationEventsFlows` and `az` CLI's fir
 
 - `msgraph_resource.email_otp_signup_flow`: `0trust Security Pass Email OTP` (`EmailOtpSignup-OAUTH` identity provider, `isSignUpAllowed = true`, collecting `email` + `displayName`).
 - `msgraph_resource_action.attach_okta_federation`: Attaches `0trust-okta-federation` (`2f2f27d9-570b-4302-b26c-0eb6750a7956`) to the Email OTP user flow.
+
+## 12-Hour Cleanup Service Principal (`0trust-campus-cleanup`)
+
+- `azuread_application.campus_cleanup` + `azuread_service_principal.campus_cleanup`: Least-privilege App Registration with Microsoft Graph **Application** permission `User.ReadWrite.All` (admin-consented via `azuread_app_role_assignment.campus_cleanup`) and a 180-day (`4320h`) client secret.
+- Consumed by `workers/campus-cleanup/` (`0trust-campus-cleanup` hourly Cloudflare Worker Cron) to delete expired (`> 12h`) temporary Security Pass users from Entra External ID.
