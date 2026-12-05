@@ -66,10 +66,10 @@ resource "cloudflare_zero_trust_access_policy" "deny_others" {
 }
 
 resource "cloudflare_zero_trust_access_application" "lab1_workforce_journey" {
-  account_id                = var.account_id
-  name                      = "0trust.dev Campus Labs — Security Pass"
-  type                      = "self_hosted"
-  domain                    = var.app_domain
+  account_id = var.account_id
+  name       = "0trust.dev Campus Labs — Security Pass"
+  type       = "self_hosted"
+  domain     = var.app_domain
   destinations = [
     {
       type = "public"
