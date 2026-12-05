@@ -124,3 +124,80 @@ resource "cloudflare_zero_trust_access_application" "lab1_workforce_journey" {
     }
   ]
 }
+
+resource "cloudflare_zero_trust_access_service_token" "lab_router_pages_origin" {
+  account_id = var.account_id
+  name       = "0trust-lab-router Pages Origin Service Token"
+  duration   = "forever"
+}
+
+resource "cloudflare_zero_trust_access_policy" "allow_lab_router_service_token" {
+  account_id = var.account_id
+  name       = "Allow 0trust-lab-router Service Token"
+  decision   = "non_identity"
+
+  include = [
+    {
+      service_token = {
+        token_id = cloudflare_zero_trust_access_service_token.lab_router_pages_origin.id
+      }
+    }
+  ]
+}
+
+resource "cloudflare_zero_trust_access_application" "pages_origins" {
+  account_id = var.account_id
+  name       = "0trust.dev Raw Pages Origins (Router-Only)"
+  type       = "self_hosted"
+  domain     = "0trust-lab-workforce-journey.pages.dev"
+  destinations = [
+    {
+      type = "public"
+      uri  = "0trust-lab-workforce-journey.pages.dev"
+    },
+    {
+      type = "public"
+      uri  = "0trust-lab-agentic-transaction.pages.dev"
+    },
+    {
+      type = "public"
+      uri  = "0trust-lab-secops-resilience.pages.dev"
+    },
+    {
+      type = "public"
+      uri  = "0trust-lab-devsecops-gatekeeper.pages.dev"
+    },
+    {
+      type = "public"
+      uri  = "0trust-lab-sase-tunnel.pages.dev"
+    },
+    {
+      type = "public"
+      uri  = "0trust-lab-secops-soar.pages.dev"
+    },
+    {
+      type = "public"
+      uri  = "0trust-lab-data-byok.pages.dev"
+    },
+    {
+      type = "public"
+      uri  = "0trust-lab-grc-compliance.pages.dev"
+    },
+    {
+      type = "public"
+      uri  = "0trust-lab-resilience-tabletop.pages.dev"
+    },
+  ]
+  custom_deny_url = var.custom_deny_url
+
+  policies = [
+    {
+      id         = cloudflare_zero_trust_access_policy.allow_lab_router_service_token.id
+      precedence = 1
+    },
+    {
+      id         = cloudflare_zero_trust_access_policy.deny_others.id
+      precedence = 2
+    }
+  ]
+}
