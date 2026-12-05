@@ -167,3 +167,19 @@ resource "okta_app_signon_policy_rule" "security_pass" {
   re_authentication_frequency = "PT12H"
   groups_included             = [okta_group.temp_security_pass.id]
 }
+
+data "okta_policy" "okta_dashboard" {
+  name = "Okta Dashboard"
+  type = "ACCESS_POLICY"
+}
+
+resource "okta_app_signon_policy_rule" "okta_dashboard_temp_pass" {
+  policy_id                   = data.okta_policy.okta_dashboard.id
+  name                        = "Allow temp-security-pass to Okta Dashboard (1FA)"
+  status                      = "ACTIVE"
+  priority                    = 1
+  access                      = "ALLOW"
+  factor_mode                 = "1FA"
+  re_authentication_frequency = "PT12H"
+  groups_included             = [okta_group.temp_security_pass.id]
+}
