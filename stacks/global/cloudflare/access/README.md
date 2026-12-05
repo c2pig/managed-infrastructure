@@ -1,14 +1,14 @@
-# Cloudflare — Zero Trust Access
+# Cloudflare — Zero Trust Access (Platform Foundation)
 
-Access applications, policies, and Entra identity providers are **not** managed in this repository.
+Manages the account-wide Cloudflare Zero Trust organization (`cloudflare_zero_trust_organization`) in GCS remote state (`bucket = "0trust-dev-tfstate"`, `prefix = "platform/cloudflare-access"`).
 
-They belong to the application layer. For the lab, that is **iam-demo**:
+Application-specific Access applications, policies, tunnels, and identity providers remain in their respective application/lab repositories (for example `0trust-lab-sase-tunnel` and `iam-demo`).
 
-- `infra/terraform/modules/cloudflare-entra-idp`
-- `infra/terraform/modules/cloudflare-access-app`
-- `infra/terraform/modules/cloudflare-access-payments`
-- `infra/terraform/modules/cloudflare-access-pam`
+## Usage
 
-Platform outputs the account ID and zone IDs from [../platform](../platform). The Access team domain is `c2pig.cloudflareaccess.com`.
+```bash
+terraform init
+terraform plan -var="account_id=<CLOUDFLARE_ACCOUNT_ID>"
+```
 
-See [design/cloudflare.md](../../../../design/cloudflare.md).
+See [design/cloudflare.md](../../../../design/cloudflare.md) and [docs/state-backends.md](../../../../docs/state-backends.md).

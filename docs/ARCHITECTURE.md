@@ -8,6 +8,7 @@ flowchart TB
 
     subgraph GlobalStacks ["Global Platform Stacks (stacks/global)"]
         S_CF["cloudflare/platform<br/>(Zones + SSL Strict + Shared STATE_KV)"]
+        S_CF_ACC["cloudflare/access<br/>(Zero Trust Organization)"]
         S_ENTRA["entra/platform<br/>(Read-Only Tenant Contract)"]
         S_AUTH0["auth0/platform<br/>(Read-Only OIDC Contract)"]
     end
@@ -38,6 +39,7 @@ flowchart TB
 
 - **GCS Remote State Control Plane (`0trust-dev-tfstate`)**: Single-region `US-CENTRAL1` Always Free GCS bucket (`uniform_bucket_level_access = true`, `public_access_prevention = "enforced"`, `versioning.enabled = true`, `prevent_destroy = true`, 30-day archived lifecycle pruning). Every platform stack (`platform/*`), hub stack (`hub/0trust-dev`), and lab stack (`labs/<slug>`) uses an isolated GCS prefix guarded by per-SA IAM Conditions. See [`docs/state-backends.md`](state-backends.md).
 - **Shared Cloudflare Platform (`stacks/global/cloudflare/platform`)**: Provisions and exports `account_id`, `zone_ids`, and the shared `state_kv_namespace_id` (`0trust-dev-state-kv`), enforcing zone security baseline `ssl = "strict"`, `min_tls_version = "1.2"`, `always_use_https = "on"`.
+- **Shared Cloudflare Zero Trust (`stacks/global/cloudflare/access`)**: Manages the account-wide `cloudflare_zero_trust_organization` (`c2pig.cloudflareaccess.com`) in GCS prefix `platform/cloudflare-access`; application-specific Access apps, policies, tunnels, and IdPs stay in their respective lab/app repositories.
 - **Shared GCP Foundation (`stacks/envs/prod/gcp/foundation`)**:
   - Provisions or adopts `zerotrust-dev-c2pig` (`prevent_destroy = true`, `auto_create_network = false`, conditional `user_project_override = !var.create_gcp_project`, mutual-exclusion check on `gcp_org_id`/`gcp_folder_id`) with `$10 USD/month` `google_billing_budget` and optional `all_updates_rule` notification channels / Pub/Sub topic.
   - Enables required APIs (`cloudresourcemanager`, `serviceusage`, `run`, `firestore`, `artifactregistry`, `secretmanager`, `storage`, `iam`, `iamcredentials`, `sts`, `billingbudgets`, `aiplatform`).

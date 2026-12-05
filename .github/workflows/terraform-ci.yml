@@ -32,6 +32,7 @@ jobs:
         dir:
           - stacks/envs/prod/gcp/foundation
           - stacks/global/cloudflare/platform
+          - stacks/global/cloudflare/access
           - stacks/global/entra/platform
           - stacks/global/auth0/platform
           - stacks/showcase/entra-external-lab1
