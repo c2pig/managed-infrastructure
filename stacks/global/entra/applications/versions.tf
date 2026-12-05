@@ -11,9 +11,19 @@ terraform {
       source  = "hashicorp/azuread"
       version = "~> 3.0"
     }
+    msgraph = {
+      source  = "microsoft/msgraph"
+      version = "~> 0.6"
+    }
   }
 }
 
 provider "azuread" {
   tenant_id = var.tenant_id
+}
+
+provider "msgraph" {
+  tenant_id     = var.tenant_id
+  client_id     = azuread_application.userflow_admin.client_id
+  client_secret = azuread_application_password.userflow_admin.value
 }
