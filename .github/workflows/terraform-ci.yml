@@ -34,6 +34,7 @@ jobs:
           - stacks/global/cloudflare/platform
           - stacks/global/cloudflare/access
           - stacks/global/entra/platform
+          - stacks/global/entra/applications
           - stacks/global/auth0/platform
           - stacks/showcase/entra-external-lab1
           - stacks/showcase/cross-cloud-agent-identity
