@@ -21,6 +21,7 @@ All active Terraform stacks across `managed-infrastructure`, `0trust.dev`, and t
 | `managed-infrastructure/stacks/global/cloudflare/platform` | `0trust-dev-tfstate` | `platform/cloudflare` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/global/cloudflare/access` | `0trust-dev-tfstate` | `platform/cloudflare-access` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/global/entra/platform` | `0trust-dev-tfstate` | `platform/entra` | `sa-tf-managed-infra` |
+| `managed-infrastructure/stacks/global/entra/applications` | `0trust-dev-tfstate` | `platform/entra-applications` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/global/auth0/platform` | `0trust-dev-tfstate` | `platform/auth0` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/showcase/entra-external-lab1` | `0trust-dev-tfstate` | `platform/entra-external-lab1` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/showcase/cross-cloud-agent-identity` | `0trust-dev-tfstate` | `platform/cross-cloud-agent-identity` | `sa-tf-managed-infra` |
