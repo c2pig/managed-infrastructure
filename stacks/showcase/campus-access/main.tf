@@ -67,9 +67,47 @@ resource "cloudflare_zero_trust_access_policy" "deny_others" {
 
 resource "cloudflare_zero_trust_access_application" "lab1_workforce_journey" {
   account_id                = var.account_id
-  name                      = "0trust.dev Lab 1 — Workforce Identity"
+  name                      = "0trust.dev Campus Labs — Security Pass"
   type                      = "self_hosted"
   domain                    = var.app_domain
+  destinations = [
+    {
+      type = "public"
+      uri  = "lab.0trust.dev/workforce-journey*"
+    },
+    {
+      type = "public"
+      uri  = "lab.0trust.dev/agentic-transaction*"
+    },
+    {
+      type = "public"
+      uri  = "lab.0trust.dev/secops-resilience*"
+    },
+    {
+      type = "public"
+      uri  = "lab.0trust.dev/devsecops-gatekeeper*"
+    },
+    {
+      type = "public"
+      uri  = "lab.0trust.dev/sase-tunnel*"
+    },
+    {
+      type = "public"
+      uri  = "lab.0trust.dev/secops-soar*"
+    },
+    {
+      type = "public"
+      uri  = "lab.0trust.dev/data-byok*"
+    },
+    {
+      type = "public"
+      uri  = "lab.0trust.dev/grc-compliance*"
+    },
+    {
+      type = "public"
+      uri  = "lab.0trust.dev/resilience-tabletop*"
+    },
+  ]
   session_duration          = var.session_duration
   allowed_idps              = [cloudflare_zero_trust_access_identity_provider.okta.id]
   auto_redirect_to_identity = true
