@@ -19,6 +19,7 @@ All active Terraform stacks across `managed-infrastructure`, `0trust.dev`, and t
 | :--- | :--- | :--- | :--- |
 | `managed-infrastructure/stacks/envs/prod/gcp/foundation` | `0trust-dev-tfstate` | `platform/gcp-foundation` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/global/cloudflare/platform` | `0trust-dev-tfstate` | `platform/cloudflare` | `sa-tf-managed-infra` |
+| `managed-infrastructure/stacks/global/cloudflare/access` | `0trust-dev-tfstate` | `platform/cloudflare-access` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/global/entra/platform` | `0trust-dev-tfstate` | `platform/entra` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/global/auth0/platform` | `0trust-dev-tfstate` | `platform/auth0` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/showcase/entra-external-lab1` | `0trust-dev-tfstate` | `platform/entra-external-lab1` | `sa-tf-managed-infra` |
@@ -78,6 +79,7 @@ Run in each active stack that previously used local `terraform.tfstate`:
 ```bash
 for stack in \
   stacks/global/cloudflare/platform \
+  stacks/global/cloudflare/access \
   stacks/global/entra/platform \
   stacks/global/auth0/platform \
   stacks/showcase/entra-external-lab1 \

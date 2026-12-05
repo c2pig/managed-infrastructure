@@ -17,8 +17,8 @@ Root layout: [README.md](../README.md). Platform stack: [stacks/global/cloudflar
 
 ## Design principles
 
-- One Terraform state per platform stack. Cloudflare platform state lives in `stacks/global/cloudflare/platform` (local backend today).
-- Application state stays in the application repo. This stack does not create Access apps, IdPs, or DNS records.
+- One Terraform state per platform stack. Cloudflare platform state lives in `stacks/global/cloudflare/platform` (GCS backend `0trust-dev-tfstate`, prefix `platform/cloudflare`), and Zero Trust organization state lives in `stacks/global/cloudflare/access` (GCS backend `0trust-dev-tfstate`, prefix `platform/cloudflare-access`).
+- Application state stays in the application repo. Platform stacks do not create Access apps, app-specific IdPs, or application DNS records.
 - No secrets in Git. The Cloudflare API token is `CLOUDFLARE_API_TOKEN` (or an optional sensitive variable).
 - Import existing zones before changing them. Zone resources use `prevent_destroy`.
 
@@ -44,10 +44,11 @@ flowchart TB
 
 | Resource | Owner |
 |----------|--------|
-| Cloudflare account membership, zone object, nameservers | **managed-infrastructure** |
-| Zone settings in the security baseline (`ssl`, `min_tls_version`, `always_use_https`) | **managed-infrastructure** |
+| Cloudflare account membership, zone object, nameservers | **managed-infrastructure** (`cloudflare/platform`) |
+| Zone settings in the security baseline (`ssl`, `min_tls_version`, `always_use_https`) | **managed-infrastructure** (`cloudflare/platform`) |
+| Zero Trust organization (`c2pig.cloudflareaccess.com`) | **managed-infrastructure** (`cloudflare/access`) |
 | DNS records for an application hostname | **Application repo** |
-| Zero Trust Access applications, policies, identity providers | **Application repo** |
+| Zero Trust Access applications, policies, tunnels, identity providers | **Application repo** |
 | Entra app registration used as the Access login client | **Application repo** |
 | Origin (Vercel projects, JWT `AUD`, custom domains) | **Application repo** |
 | Workers, tunnels, account WAF custom rules | Out of scope for platform v1 |
@@ -77,7 +78,7 @@ Live Access (owned by iam-demo, not this stack):
 | `payments-privileged-api` | `payments.c2pig.dev/api/privileged` | 2h |
 | `pam-api` | `pam.c2pig.dev` | 8h |
 
-Team domain (documented constant, not a Terraform resource yet): `c2pig.cloudflareaccess.com`.
+Team domain (managed in `stacks/global/cloudflare/access` via `cloudflare_zero_trust_organization`): `c2pig.cloudflareaccess.com`.
 
 ## Live inventory (2026-11-12)
 
@@ -140,8 +141,6 @@ The first apply changes edge TLS behavior for **every hostname** on both zones, 
 
 ## Future work
 
-- Move platform state to a remote backend (see [docs/state-backends.md](../docs/state-backends.md)).
-- Point iam-demo `cloudflare_zone_id` at `terraform_remote_state` from this stack.
+- Point iam-demo `cloudflare_zone_id` at `terraform_remote_state` from `stacks/global/cloudflare/platform`.
 - Import Access apps and DNS into **iam-demo** state; delete the unused Entra IdP connector.
 - Decide whether `payments.iam.c2pig.dev` and Worker `long-flower-4044` stay.
-- Codify Zero Trust organization settings only if more than one app needs a shared policy.

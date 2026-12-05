@@ -1,0 +1,4 @@
+account_id = "<CLOUDFLARE_ACCOUNT_ID>"
+
+auth_domain = "c2pig.cloudflareaccess.com"
+org_name    = "lingering-violet-4649.cloudflareaccess.com"
