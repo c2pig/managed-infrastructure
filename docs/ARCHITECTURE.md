@@ -20,6 +20,11 @@ flowchart TB
     subgraph ShowcaseStacks ["Showcase Stacks (stacks/showcase)"]
         S_CIAM["entra-external-lab1<br/>(Wraps modules/entra-external-ciam + moved blocks)"]
         S_CC["cross-cloud-agent-identity<br/>(GCP SA -> AWS STS OIDC + Python 3.12 Lambda)"]
+        S_CAMPUS["campus-access<br/>(CF Access Okta OIDC IdP + 12h Lab 1 Gate)"]
+    end
+
+    subgraph Workers ["Platform Workers (workers/)"]
+        W_CLEANUP["0trust-campus-cleanup<br/>(Hourly Cron 0 * * * * -> CF Access / Okta / Entra Graph)"]
     end
 
     subgraph ReusableModules ["Reusable Modules (modules/)"]
@@ -35,14 +40,17 @@ flowchart TB
     TF --> ReusableModules
     S_CIAM --> M3
     S_CC --> M4
+    W_CLEANUP -.->|"Deprovisions >12h Security Pass"| GlobalStacks
+    W_CLEANUP -.->|"Revokes Access Sessions & Seats"| S_CAMPUS
 ```
 
 - **GCS Remote State Control Plane (`0trust-dev-tfstate`)**: Single-region `US-CENTRAL1` Always Free GCS bucket (`uniform_bucket_level_access = true`, `public_access_prevention = "enforced"`, `versioning.enabled = true`, `prevent_destroy = true`, 30-day archived lifecycle pruning). Every platform stack (`platform/*`), hub stack (`hub/0trust-dev`), and lab stack (`labs/<slug>`) uses an isolated GCS prefix guarded by per-SA IAM Conditions. See [`docs/state-backends.md`](state-backends.md).
 - **Shared Cloudflare Platform (`stacks/global/cloudflare/platform`)**: Provisions and exports `account_id`, `zone_ids`, and the shared `state_kv_namespace_id` (`0trust-dev-state-kv`), enforcing zone security baseline `ssl = "strict"`, `min_tls_version = "1.2"`, `always_use_https = "on"`.
 - **Shared Cloudflare Zero Trust (`stacks/global/cloudflare/access`)**: Manages the account-wide `cloudflare_zero_trust_organization` (`c2pig.cloudflareaccess.com`) in GCS prefix `platform/cloudflare-access`; application-specific Access apps, policies, tunnels, and IdPs stay in their respective lab/app repositories.
-- **Entra External ID Applications (`stacks/global/entra/applications`)**: Provisions the `0trust-okta-federation` OIDC app registration (`4320h` client secret, Auth Code only, `openid profile email`) and `0trust Security Pass Email OTP` self-service sign-up user flow (via `microsoft/msgraph`) in `0trustlab.ciamlogin.com` (`platform/entra-applications`) for Okta federation.
+- **Entra External ID Applications (`stacks/global/entra/applications`)**: Provisions the `0trust-okta-federation` OIDC app registration (`4320h` client secret, Auth Code only, `openid profile email`), `0trust Security Pass Email OTP` self-service sign-up user flow (via `microsoft/msgraph`), and the least-privilege `0trust-campus-cleanup` SP (`User.ReadWrite.All`, `4320h` secret) in `0trustlab.ciamlogin.com` (`platform/entra-applications`).
 - **Okta Platform (`stacks/global/okta/platform`)**: Provisions `temp-security-pass`, the `Entra Security Pass` OIDC IdP (`request_signature_scope = "NONE"`, JIT `AUTO` + `firstName`/`lastName` profile mapping fallback), IdP Discovery Policy routing, 1FA app sign-on (for `cloudflare-access`, Lab 1 bookmark, and Okta Dashboard) + skip-MFA-enrollment policies for `temp-security-pass`, the `cloudflare-access` OIDC app (`groups` claim), and Lab 1 bookmark tile in `integrator-7711076.okta.com` (`platform/okta`).
 - **Campus Access Edge Gate (`stacks/showcase/campus-access`)**: Protects `lab.0trust.dev/workforce-journey*` (Lab 1 only) behind Cloudflare Access (`c2pig.cloudflareaccess.com`) using the Okta OIDC IdP (`type = "oidc"`, `claims = ["name", "groups"]`, `12h` session, allows `temp-security-pass`, denies others to `https://0trust.dev/campus`) in GCS prefix `platform/campus-access`.
+- **12-Hour Campus Cleanup Worker (`workers/campus-cleanup`)**: Hourly Cloudflare Worker Cron (`0 * * * *`, `0trust-campus-cleanup`) that scans Okta group `temp-security-pass` (`00g1amr4pg2XEj9MW698`), filters visitors older than `PASS_TTL_HOURS` (`12h`), and deprovisions expired visitors across Cloudflare Access (`revoke_user` + `PATCH /access/seats`), Okta (`deactivate` + `DELETE`), and Entra External ID (`User.ReadWrite.All` `DELETE`, skipping directory admins). CI/CD via `.github/workflows/campus-cleanup-worker.yml`.
 - **Shared GCP Foundation (`stacks/envs/prod/gcp/foundation`)**:
   - Provisions or adopts `zerotrust-dev-c2pig` (`prevent_destroy = true`, `auto_create_network = false`, conditional `user_project_override = !var.create_gcp_project`, mutual-exclusion check on `gcp_org_id`/`gcp_folder_id`) with `$10 USD/month` `google_billing_budget` and optional `all_updates_rule` notification channels / Pub/Sub topic.
   - Enables required APIs (`cloudresourcemanager`, `serviceusage`, `run`, `firestore`, `artifactregistry`, `secretmanager`, `storage`, `iam`, `iamcredentials`, `sts`, `billingbudgets`, `aiplatform`).
