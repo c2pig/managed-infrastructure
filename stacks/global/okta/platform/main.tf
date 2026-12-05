@@ -121,6 +121,58 @@ resource "okta_app_group_assignment" "workforce_journey_temp_pass" {
   group_id = okta_group.temp_security_pass.id
 }
 
+locals {
+  campus_lab_bookmarks = {
+    agentic_transaction = {
+      label = "0trust.dev Lab 2 — Agentic Transaction"
+      url   = "https://lab.0trust.dev/agentic-transaction"
+    }
+    secops_resilience = {
+      label = "0trust.dev Lab 3 — SecOps AI Resilience"
+      url   = "https://lab.0trust.dev/secops-resilience"
+    }
+    devsecops_gatekeeper = {
+      label = "0trust.dev Lab 4 — DevSecOps Gatekeeper"
+      url   = "https://lab.0trust.dev/devsecops-gatekeeper"
+    }
+    sase_tunnel = {
+      label = "0trust.dev Lab 5 — SASE & Zero-Trust Tunnel"
+      url   = "https://lab.0trust.dev/sase-tunnel"
+    }
+    secops_soar = {
+      label = "0trust.dev Lab 6 — SecOps SOAR & Containment"
+      url   = "https://lab.0trust.dev/secops-soar"
+    }
+    data_byok = {
+      label = "0trust.dev Lab 7 — Data Masking & BYOK"
+      url   = "https://lab.0trust.dev/data-byok"
+    }
+    grc_compliance = {
+      label = "0trust.dev Lab 8 — GRC Compliance"
+      url   = "https://lab.0trust.dev/grc-compliance"
+    }
+    resilience_tabletop = {
+      label = "0trust.dev Lab 9 — Resilience Tabletop"
+      url   = "https://lab.0trust.dev/resilience-tabletop"
+    }
+  }
+}
+
+resource "okta_app_bookmark" "campus_labs" {
+  for_each = local.campus_lab_bookmarks
+
+  label                 = each.value.label
+  url                   = each.value.url
+  authentication_policy = okta_app_signon_policy.security_pass.id
+}
+
+resource "okta_app_group_assignment" "campus_labs_temp_pass" {
+  for_each = okta_app_bookmark.campus_labs
+
+  app_id   = each.value.id
+  group_id = okta_group.temp_security_pass.id
+}
+
 # Skip Okta Verify / Passkey enrollment and 2FA prompts for Entra Security Pass visitors
 resource "okta_policy_mfa" "security_pass" {
   name            = "Security Pass — Skip Okta MFA Enrollment"
