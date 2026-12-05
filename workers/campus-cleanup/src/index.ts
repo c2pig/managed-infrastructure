@@ -356,7 +356,7 @@ export async function runCleanup(env: Env, nowMs = Date.now()): Promise<CleanupS
 }
 
 export default {
-  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(runCleanup(env));
+  async scheduled(_event: ScheduledController, env: Env, _ctx: ExecutionContext): Promise<void> {
+    await runCleanup(env);
   }
 };
