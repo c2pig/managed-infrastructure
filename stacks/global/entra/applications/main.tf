@@ -78,3 +78,135 @@ resource "azuread_application_password" "okta_federation" {
   display_name      = "${var.app_display_name}-okta"
   end_date_relative = var.client_secret_end_date_relative
 }
+
+# Dedicated least-privilege SP for managing Entra External ID user flows via microsoft/msgraph
+# (az CLI's first-party token lacks EventListener.ReadWrite.All).
+locals {
+  userflow_admin_app_roles = {
+    "EventListener.ReadWrite.All" = azuread_service_principal.msgraph.app_role_ids["EventListener.ReadWrite.All"]
+    "Application.Read.All"        = azuread_service_principal.msgraph.app_role_ids["Application.Read.All"]
+  }
+}
+
+resource "azuread_application" "userflow_admin" {
+  display_name     = "0trust-entra-userflow-admin"
+  sign_in_audience = "AzureADMyOrg"
+  owners           = [data.azuread_client_config.current.object_id]
+
+  api {
+    requested_access_token_version = 2
+  }
+
+  required_resource_access {
+    resource_app_id = data.azuread_application_published_app_ids.well_known.result["MicrosoftGraph"]
+
+    dynamic "resource_access" {
+      for_each = local.userflow_admin_app_roles
+      content {
+        id   = resource_access.value
+        type = "Role"
+      }
+    }
+  }
+}
+
+resource "azuread_service_principal" "userflow_admin" {
+  client_id                    = azuread_application.userflow_admin.client_id
+  app_role_assignment_required = false
+  owners                       = [data.azuread_client_config.current.object_id]
+}
+
+resource "azuread_app_role_assignment" "userflow_admin" {
+  for_each = local.userflow_admin_app_roles
+
+  app_role_id         = each.value
+  principal_object_id = azuread_service_principal.userflow_admin.object_id
+  resource_object_id  = azuread_service_principal.msgraph.object_id
+}
+
+resource "azuread_application_password" "userflow_admin" {
+  application_id    = azuread_application.userflow_admin.id
+  display_name      = "0trust-entra-userflow-admin-msgraph"
+  end_date_relative = var.client_secret_end_date_relative
+}
+
+resource "msgraph_resource" "email_otp_signup_flow" {
+  url = "identity/authenticationEventsFlows"
+
+  body = {
+    "@odata.type" = "#microsoft.graph.externalUsersSelfServiceSignUpEventsFlow"
+    displayName   = "0trust Security Pass Email OTP"
+    description   = "Self-service sign-up and sign-in with Email OTP for 0trust-okta-federation"
+    onAuthenticationMethodLoadStart = {
+      "@odata.type" = "#microsoft.graph.onAuthenticationMethodLoadStartExternalUsersSelfServiceSignUp"
+      identityProviders = [
+        {
+          id = "EmailOtpSignup-OAUTH"
+        }
+      ]
+    }
+    onInteractiveAuthFlowStart = {
+      "@odata.type"   = "#microsoft.graph.onInteractiveAuthFlowStartExternalUsersSelfServiceSignUp"
+      isSignUpAllowed = true
+    }
+    onAttributeCollection = {
+      "@odata.type" = "#microsoft.graph.onAttributeCollectionExternalUsersSelfServiceSignUp"
+      attributes = [
+        {
+          id = "email"
+        },
+        {
+          id = "displayName"
+        }
+      ]
+      attributeCollectionPage = {
+        views = [
+          {
+            title = "Create your 0trust Security Pass"
+            inputs = [
+              {
+                attribute        = "email"
+                label            = "Email Address"
+                inputType        = "text"
+                required         = true
+                hidden           = false
+                editable         = false
+                writeToDirectory = true
+              },
+              {
+                attribute        = "displayName"
+                label            = "Display Name"
+                inputType        = "text"
+                required         = true
+                hidden           = false
+                editable         = true
+                writeToDirectory = true
+              }
+            ]
+          }
+        ]
+      }
+    }
+    onUserCreateStart = {
+      "@odata.type"    = "#microsoft.graph.onUserCreateStartExternalUsersSelfServiceSignUp"
+      userTypeToCreate = "member"
+    }
+  }
+
+  depends_on = [azuread_app_role_assignment.userflow_admin]
+
+  lifecycle {
+    ignore_changes = [body]
+  }
+}
+
+resource "msgraph_resource_action" "attach_okta_federation" {
+  resource_url = "identity/authenticationEventsFlows/${msgraph_resource.email_otp_signup_flow.id}/conditions/applications"
+  action       = "includeApplications"
+  method       = "POST"
+
+  body = {
+    "@odata.type" = "#microsoft.graph.authenticationConditionApplication"
+    appId         = azuread_application.okta_federation.client_id
+  }
+}
