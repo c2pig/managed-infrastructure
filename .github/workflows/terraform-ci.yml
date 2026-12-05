@@ -39,6 +39,7 @@ jobs:
           - stacks/global/okta/platform
           - stacks/showcase/entra-external-lab1
           - stacks/showcase/cross-cloud-agent-identity
+          - stacks/showcase/campus-access
           - modules/cloud-run-lab
           - modules/cloudflare-pages-lab
           - modules/entra-external-ciam

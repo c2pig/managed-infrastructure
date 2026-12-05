@@ -26,6 +26,7 @@ All active Terraform stacks across `managed-infrastructure`, `0trust.dev`, and t
 | `managed-infrastructure/stacks/global/okta/platform` | `0trust-dev-tfstate` | `platform/okta` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/showcase/entra-external-lab1` | `0trust-dev-tfstate` | `platform/entra-external-lab1` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/showcase/cross-cloud-agent-identity` | `0trust-dev-tfstate` | `platform/cross-cloud-agent-identity` | `sa-tf-managed-infra` |
+| `managed-infrastructure/stacks/showcase/campus-access` | `0trust-dev-tfstate` | `platform/campus-access` | `sa-tf-managed-infra` |
 | `0trust.dev/infra/terraform` | `0trust-dev-tfstate` | `hub/0trust-dev` | `sa-tf-0trust-dev` |
 | `0trust-lab-workforce-journey/infra/terraform` | `0trust-dev-tfstate` | `labs/workforce-journey` | `sa-deploy-workforce-journey` |
 | `0trust-lab-agentic-transaction/infra/terraform` | `0trust-dev-tfstate` | `labs/agentic-transaction` | `sa-deploy-agentic-transaction` |
