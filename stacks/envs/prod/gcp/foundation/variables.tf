@@ -133,6 +133,7 @@ variable "secret_ids" {
     "lab1-entra-ext-client-secret",
     "lab2-sn-agent-callback-token",
     "lab3-github-token",
+    "okta-api-token",
     "cloudflare-api-token",
     "grafana-otlp-auth-header",
   ]
