@@ -37,6 +37,39 @@ resource "okta_idp_oidc" "entra_security_pass" {
   account_link_action = "AUTO"
 }
 
+data "okta_user_profile_mapping_source" "user" {}
+
+# Ensure JIT provisioning succeeds when Entra External ID only collects email + displayName
+resource "okta_profile_mapping" "entra_to_okta" {
+  source_id = okta_idp_oidc.entra_security_pass.id
+  target_id = data.okta_user_profile_mapping_source.user.id
+
+  mappings {
+    id         = "login"
+    expression = "appuser.email"
+  }
+
+  mappings {
+    id         = "email"
+    expression = "appuser.email"
+  }
+
+  mappings {
+    id         = "displayName"
+    expression = "appuser.displayName"
+  }
+
+  mappings {
+    id         = "firstName"
+    expression = "appuser.firstName == null || appuser.firstName == \"\" ? (appuser.displayName == null || appuser.displayName == \"\" ? \"Visitor\" : appuser.displayName) : appuser.firstName"
+  }
+
+  mappings {
+    id         = "lastName"
+    expression = "appuser.lastName == null || appuser.lastName == \"\" ? \"SecurityPass\" : appuser.lastName"
+  }
+}
+
 data "okta_policy" "idp_discovery" {
   name = "Idp Discovery Policy"
   type = "IDP_DISCOVERY"
