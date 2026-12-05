@@ -37,6 +37,39 @@ resource "okta_idp_oidc" "entra_security_pass" {
   account_link_action = "AUTO"
 }
 
+data "okta_user_profile_mapping_source" "user" {}
+
+# Ensure JIT provisioning succeeds when Entra External ID only collects email + displayName
+resource "okta_profile_mapping" "entra_to_okta" {
+  source_id = okta_idp_oidc.entra_security_pass.id
+  target_id = data.okta_user_profile_mapping_source.user.id
+
+  mappings {
+    id         = "login"
+    expression = "appuser.email"
+  }
+
+  mappings {
+    id         = "email"
+    expression = "appuser.email"
+  }
+
+  mappings {
+    id         = "displayName"
+    expression = "appuser.displayName"
+  }
+
+  mappings {
+    id         = "firstName"
+    expression = "appuser.firstName == null || appuser.firstName == \"\" ? (appuser.displayName == null || appuser.displayName == \"\" ? \"Visitor\" : appuser.displayName) : appuser.firstName"
+  }
+
+  mappings {
+    id         = "lastName"
+    expression = "appuser.lastName == null || appuser.lastName == \"\" ? \"SecurityPass\" : appuser.lastName"
+  }
+}
+
 data "okta_policy" "idp_discovery" {
   name = "Idp Discovery Policy"
   type = "IDP_DISCOVERY"
@@ -62,6 +95,7 @@ resource "okta_app_oauth" "cloudflare_access" {
   response_types             = ["code"]
   redirect_uris              = [var.cloudflare_access_callback_uri]
   token_endpoint_auth_method = "client_secret_basic"
+  authentication_policy      = okta_app_signon_policy.security_pass.id
 
   groups_claim {
     type        = "FILTER"
@@ -77,11 +111,59 @@ resource "okta_app_group_assignment" "cloudflare_access_temp_pass" {
 }
 
 resource "okta_app_bookmark" "workforce_journey" {
-  label = "0trust.dev Lab 1 — Workforce Identity"
-  url   = var.lab1_url
+  label                 = "0trust.dev Lab 1 — Workforce Identity"
+  url                   = var.lab1_url
+  authentication_policy = okta_app_signon_policy.security_pass.id
 }
 
 resource "okta_app_group_assignment" "workforce_journey_temp_pass" {
   app_id   = okta_app_bookmark.workforce_journey.id
   group_id = okta_group.temp_security_pass.id
+}
+
+# Skip Okta Verify / Passkey enrollment and 2FA prompts for Entra Security Pass visitors
+resource "okta_policy_mfa" "security_pass" {
+  name            = "Security Pass — Skip Okta MFA Enrollment"
+  status          = "ACTIVE"
+  priority        = 1
+  is_oie          = true
+  groups_included = [okta_group.temp_security_pass.id]
+
+  okta_password = {
+    enroll = "REQUIRED"
+  }
+  okta_email = {
+    enroll = "NOT_ALLOWED"
+  }
+  okta_verify = {
+    enroll = "OPTIONAL"
+  }
+  webauthn = {
+    enroll = "OPTIONAL"
+  }
+}
+
+resource "okta_policy_rule_mfa" "security_pass_skip" {
+  policy_id          = okta_policy_mfa.security_pass.id
+  name               = "Skip MFA Enrollment for Entra Security Pass"
+  status             = "ACTIVE"
+  priority           = 1
+  enroll             = "NEVER"
+  network_connection = "ANYWHERE"
+}
+
+resource "okta_app_signon_policy" "security_pass" {
+  name        = "Security Pass — 1FA IdP Only"
+  description = "Allows temp-security-pass visitors authenticated by Entra External ID without a second Okta factor."
+}
+
+resource "okta_app_signon_policy_rule" "security_pass" {
+  policy_id                   = okta_app_signon_policy.security_pass.id
+  name                        = "Allow Entra Security Pass (1FA)"
+  status                      = "ACTIVE"
+  priority                    = 1
+  access                      = "ALLOW"
+  factor_mode                 = "1FA"
+  re_authentication_frequency = "PT12H"
+  groups_included             = [okta_group.temp_security_pass.id]
 }
