@@ -17,12 +17,22 @@ data "terraform_remote_state" "cloudflare_access" {
 resource "cloudflare_zero_trust_access_identity_provider" "okta" {
   account_id = var.account_id
   name       = "Okta (0trust.dev Security Pass)"
-  type       = "okta"
+  type       = "oidc"
 
   config = {
-    okta_account  = var.okta_account
-    client_id     = data.terraform_remote_state.okta.outputs.cloudflare_app_client_id
-    client_secret = data.terraform_remote_state.okta.outputs.cloudflare_app_client_secret
+    auth_url         = "${var.okta_account}/oauth2/v1/authorize"
+    token_url        = "${var.okta_account}/oauth2/v1/token"
+    certs_url        = "${var.okta_account}/oauth2/v1/keys"
+    client_id        = data.terraform_remote_state.okta.outputs.cloudflare_app_client_id
+    client_secret    = data.terraform_remote_state.okta.outputs.cloudflare_app_client_secret
+    scopes           = ["openid", "email", "profile", "groups"]
+    claims           = ["name", "groups"]
+    email_claim_name = "email"
+    pkce_enabled     = true
+  }
+
+  lifecycle {
+    create_before_destroy = true
   }
 }
 
@@ -34,9 +44,10 @@ resource "cloudflare_zero_trust_access_policy" "allow_temp_security_pass" {
 
   include = [
     {
-      okta = {
+      oidc = {
         identity_provider_id = cloudflare_zero_trust_access_identity_provider.okta.id
-        name                 = var.okta_group_name
+        claim_name           = "groups"
+        claim_value          = var.okta_group_name
       }
     }
   ]
