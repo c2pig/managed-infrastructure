@@ -12,6 +12,8 @@ on:
           - list-platform-states
           - backup-and-copy-edge-access
           - delete-legacy-campus-access
+          - copy-workforce-ciam
+          - delete-legacy-entra-external-lab1
 
 permissions:
   contents: read
@@ -92,6 +94,41 @@ jobs:
             exit 1
           fi
           if ! gcloud storage ls "gs://0trust-dev-tfstate/platform/_backups/campus-access-"* >/dev/null 2>&1; then
+            echo "::error::Refusing to delete $SRC because no backup exists under platform/_backups/."
+            exit 1
+          fi
+          gcloud storage rm "$SRC"
+          echo "Deleted legacy state object $SRC"
+          gcloud storage ls -l -a gs://0trust-dev-tfstate/platform/ --recursive
+
+      - name: Copy platform/entra-external-lab1 -> platform/workforce-ciam
+        if: inputs.mode == 'copy-workforce-ciam'
+        run: |
+          SRC="gs://0trust-dev-tfstate/platform/entra-external-lab1/default.tfstate"
+          DST="gs://0trust-dev-tfstate/platform/workforce-ciam/default.tfstate"
+          if ! gcloud storage ls "gs://0trust-dev-tfstate/platform/_backups/entra-external-lab1-"* >/dev/null 2>&1; then
+            TS=$(date -u +%Y%m%dT%H%M%SZ)
+            gcloud storage cp "$SRC" "gs://0trust-dev-tfstate/platform/_backups/entra-external-lab1-${TS}.tfstate"
+            echo "Backed up $SRC -> platform/_backups/entra-external-lab1-${TS}.tfstate"
+          fi
+          if gcloud storage ls "$DST" >/dev/null 2>&1; then
+            echo "$DST already exists; skipping copy."
+          else
+            gcloud storage cp "$SRC" "$DST"
+            echo "Copied $SRC -> $DST"
+          fi
+          gcloud storage ls -l -a gs://0trust-dev-tfstate/platform/ --recursive
+
+      - name: Delete legacy platform/entra-external-lab1 state object (after workforce-ciam zero-diff verification)
+        if: inputs.mode == 'delete-legacy-entra-external-lab1'
+        run: |
+          DST="gs://0trust-dev-tfstate/platform/workforce-ciam/default.tfstate"
+          SRC="gs://0trust-dev-tfstate/platform/entra-external-lab1/default.tfstate"
+          if ! gcloud storage ls "$DST" >/dev/null 2>&1; then
+            echo "::error::Refusing to delete $SRC because $DST does not exist."
+            exit 1
+          fi
+          if ! gcloud storage ls "gs://0trust-dev-tfstate/platform/_backups/entra-external-lab1-"* >/dev/null 2>&1; then
             echo "::error::Refusing to delete $SRC because no backup exists under platform/_backups/."
             exit 1
           fi
