@@ -3,7 +3,7 @@ terraform {
 
   backend "gcs" {
     bucket = "0trust-dev-tfstate"
-    prefix = "platform/campus-access"
+    prefix = "platform/edge-access"
   }
 
   required_providers {

@@ -26,12 +26,13 @@ flowchart TD
         Auth0["auth0/platform:<br/>Tenant OIDC Contract (Read-only)"]
     end
 
-    subgraph Prod ["Production Foundation (stacks/envs/prod)"]
+    subgraph Prod ["Production Foundation & Edge (stacks/envs/prod)"]
         GCP["gcp/foundation:<br/>Project zerotrust-dev-c2pig, GCS tfstate,<br/>Firestore Native + TTL, Artifact Registry,<br/>Secret Shells & Locked-Down GitHub WIF OIDC"]
+        EDGE["edge-access:<br/>CF Access Okta OIDC IdP + Public/Private Lab Gates"]
+        CIAM["workforce-ciam:<br/>Lab 1 Entra External ID CIAM + JIT Group"]
     end
 
     subgraph Showcase ["Showcase Stacks (stacks/showcase)"]
-        CIAM["entra-external-lab1:<br/>Lab 1 Entra External ID CIAM + JIT Group"]
         CC["cross-cloud-agent-identity:<br/>GCP SA -> AWS STS OIDC + Lambda PoC"]
     end
 
@@ -63,7 +64,8 @@ flowchart TD
 managed-infrastructure/
 ├── .github/workflows/
 │   ├── diagram-check.yml                 # Enforces docs/ARCHITECTURE.md sync on infra PRs
-│   └── terraform-ci.yml                  # fmt, matrix validate (6 stacks + 4 modules), tflint, trivy
+│   ├── terraform-ci.yml                  # fmt, matrix validate (10 stacks + 4 modules), labs.auto.tfvars.json sync, tflint, trivy
+│   └── terraform.yml                     # workflow_dispatch Terraform Plan/Apply via sa-tf-managed-infra WIF OIDC
 ├── design/                               # Platform architectural specs (Cloudflare, Entra, Auth0)
 ├── docs/                                 # ARCHITECTURE.md, state-backends.md, secrets.md, import-playbook.md
 ├── modules/                              # Reusable Terraform modules
@@ -72,20 +74,21 @@ managed-infrastructure/
 │   ├── cloudflare-pages-lab/             # Model 1 Cloudflare Pages SPA + conditional/isolated STATE_KV
 │   └── entra-external-ciam/              # Entra External ID CIAM (Auth Code + PKCE, 180d secret, JIT group)
 ├── stacks/                               # Independent GCS remote-state stacks
-│   ├── envs/
-│   │   ├── nonprod/                      # App-owned nonprod README stubs (aws, gcp, auth0)
-│   │   └── prod/
-│   │       ├── auth0/                    # App-owned README stub (contract in stacks/global/auth0/platform)
-│   │       ├── aws/                      # App-owned README stub
-│   │       └── gcp/foundation/           # Shared GCP project, GCS tfstate, Firestore, AR, Secrets, WIF OIDC
+│   ├── envs/prod/
+│   │   ├── edge-access/                  # Cloudflare Access Okta OIDC IdP + public/private lab gates (labs.auto.tfvars.json)
+│   │   ├── gcp/foundation/               # Shared GCP project, GCS tfstate, Firestore, AR, Secrets, WIF OIDC
+│   │   └── workforce-ciam/               # Lab 1 Entra External ID CIAM wrapper (calls modules/entra-external-ciam)
 │   ├── global/
 │   │   ├── auth0/platform/               # Auth0 tenant contract (read-only OIDC)
+│   │   ├── cloudflare/access/            # Shared Cloudflare Zero Trust organization
 │   │   ├── cloudflare/platform/          # Cloudflare zone baseline (ssl=strict) & shared STATE_KV
-│   │   └── entra/platform/               # Microsoft Entra tenant contract (read-only)
+│   │   ├── entra/applications/           # Entra External ID Okta federation, Email OTP flow & cleanup SP
+│   │   ├── entra/platform/               # Microsoft Entra tenant contract (read-only)
+│   │   └── okta/platform/                # Okta Security Pass group, Entra OIDC IdP, 1FA policies & lab bookmarks
 │   └── showcase/
-│       ├── cross-cloud-agent-identity/   # AWS/GCP OIDC trust + Python 3.12 Lambda + export-env.sh
-│       └── entra-external-lab1/          # Lab 1 Entra External ID CIAM wrapper (calls modules/entra-external-ciam)
-└── scripts/                              # Automation and inventory generation helpers
+│       └── cross-cloud-agent-identity/   # AWS/GCP OIDC trust + Python 3.12 Lambda + export-env.sh
+├── workers/                              # Cloudflare Worker cron jobs (0trust-campus-cleanup -> 0trust-jit-access-cleanup)
+└── scripts/                              # generate-labs-tfvars.mjs & inventory helpers
 ```
 
 ---
@@ -107,9 +110,9 @@ managed-infrastructure/
 | :--- | :--- | :--- |
 | **AWS** | `hashicorp/aws` (`~> 5.0`) | `modules/aws-gcp-oidc-trust`, `stacks/showcase/cross-cloud-agent-identity` |
 | **GCP** | `hashicorp/google` (`>= 6.26.0, < 7.0.0` / `~> 6.0`) | `stacks/envs/prod/gcp/foundation`, `modules/cloud-run-lab`, `stacks/showcase/cross-cloud-agent-identity` |
-| **Cloudflare** | `cloudflare/cloudflare` (`~> 5.0`) | `stacks/global/cloudflare/platform`, `modules/cloudflare-pages-lab` |
+| **Cloudflare** | `cloudflare/cloudflare` (`~> 5.0`) | `stacks/global/cloudflare/platform`, `stacks/global/cloudflare/access`, `stacks/envs/prod/edge-access`, `modules/cloudflare-pages-lab` |
 | **Auth0** | `hashicorp/http` (`~> 3.0`) | `stacks/global/auth0/platform` (read-only OIDC contract) |
-| **Microsoft Entra** | `hashicorp/azuread` (`~> 3.0`) | `stacks/global/entra/platform`, `modules/entra-external-ciam`, `stacks/showcase/entra-external-lab1` |
+| **Microsoft Entra** | `hashicorp/azuread` (`~> 3.0`) | `stacks/global/entra/platform`, `stacks/global/entra/applications`, `modules/entra-external-ciam`, `stacks/envs/prod/workforce-ciam` |
 
 ---
 

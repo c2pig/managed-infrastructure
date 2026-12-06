@@ -6,7 +6,7 @@ This stack provisions the Entra External ID (`0trustlab.ciamlogin.com`, tenant `
 - **Redirect URI**: `https://integrator-7711076.okta.com/oauth2/v1/authorize/callback`
 - **Token & Grant Policy**: Authorization Code only (implicit grant disabled), `requested_access_token_version = 2`, optional `email` & `name` claims, delegated `openid profile email` scopes with tenant-wide admin consent, and a 180-day (`4320h`) client secret.
 
-> **Note**: Lab 1's own CIAM application (`0trust-dev-lab1-ciam`) remains in [`stacks/showcase/entra-external-lab1`](../../showcase/entra-external-lab1).
+> **Note**: Lab 1's own CIAM application (`0trust-dev-lab1-ciam`) lives in [`stacks/envs/prod/workforce-ciam`](../../../envs/prod/workforce-ciam).
 
 ## Email OTP Self-Service Sign-Up User Flow (IaC via `microsoft/msgraph`)
 

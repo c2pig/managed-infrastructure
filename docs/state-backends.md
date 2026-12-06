@@ -24,9 +24,9 @@ All active Terraform stacks across `managed-infrastructure`, `0trust.dev`, and t
 | `managed-infrastructure/stacks/global/entra/applications` | `0trust-dev-tfstate` | `platform/entra-applications` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/global/auth0/platform` | `0trust-dev-tfstate` | `platform/auth0` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/global/okta/platform` | `0trust-dev-tfstate` | `platform/okta` | `sa-tf-managed-infra` |
-| `managed-infrastructure/stacks/showcase/entra-external-lab1` | `0trust-dev-tfstate` | `platform/entra-external-lab1` | `sa-tf-managed-infra` |
+| `managed-infrastructure/stacks/envs/prod/workforce-ciam` | `0trust-dev-tfstate` | `platform/workforce-ciam` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/showcase/cross-cloud-agent-identity` | `0trust-dev-tfstate` | `platform/cross-cloud-agent-identity` | `sa-tf-managed-infra` |
-| `managed-infrastructure/stacks/showcase/campus-access` | `0trust-dev-tfstate` | `platform/campus-access` | `sa-tf-managed-infra` |
+| `managed-infrastructure/stacks/envs/prod/edge-access` | `0trust-dev-tfstate` | `platform/edge-access` | `sa-tf-managed-infra` |
 | `0trust.dev/infra/terraform` | `0trust-dev-tfstate` | `hub/0trust-dev` | `sa-tf-0trust-dev` |
 | `0trust-lab-workforce-journey/infra/terraform` | `0trust-dev-tfstate` | `labs/workforce-journey` | `sa-deploy-workforce-journey` |
 | `0trust-lab-agentic-transaction/infra/terraform` | `0trust-dev-tfstate` | `labs/agentic-transaction` | `sa-deploy-agentic-transaction` |
@@ -85,7 +85,8 @@ for stack in \
   stacks/global/cloudflare/access \
   stacks/global/entra/platform \
   stacks/global/auth0/platform \
-  stacks/showcase/entra-external-lab1 \
+  stacks/envs/prod/workforce-ciam \
+  stacks/envs/prod/edge-access \
   stacks/showcase/cross-cloud-agent-identity; do
   (
     cd "$stack"
@@ -95,7 +96,7 @@ for stack in \
 done
 ```
 
-> **Note for `stacks/showcase/entra-external-lab1`**: `moved {}` blocks automatically relocate existing state addresses into `module.entra_ciam.*` with zero resource recreation.
+> **Note for `stacks/envs/prod/workforce-ciam`**: `moved {}` blocks automatically relocate existing state addresses into `module.entra_ciam.*` with zero resource recreation.
 
 ### Step 4: Remove Duplicate Secret Shell (If Previously Applied)
 
