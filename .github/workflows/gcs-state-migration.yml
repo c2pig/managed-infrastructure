@@ -39,7 +39,7 @@ jobs:
 
       - name: List platform/ GCS state objects
         if: inputs.mode == 'list-platform-states'
-        run: gcloud storage ls -la gs://0trust-dev-tfstate/platform/ --recursive
+        run: gcloud storage ls -l -a gs://0trust-dev-tfstate/platform/ --recursive
 
       - name: Backup campus-access & entra-external-lab1 states and copy campus-access -> edge-access
         if: inputs.mode == 'backup-and-copy-edge-access'
@@ -72,7 +72,7 @@ jobs:
             echo "Copied $SRC -> $DST"
           fi
 
-          gcloud storage ls -la gs://0trust-dev-tfstate/platform/ --recursive
+          gcloud storage ls -l -a gs://0trust-dev-tfstate/platform/ --recursive
 
       - name: Upload private backup artifact (1-day retention)
         if: inputs.mode == 'backup-and-copy-edge-access'
@@ -97,4 +97,4 @@ jobs:
           fi
           gcloud storage rm "$SRC"
           echo "Deleted legacy state object $SRC"
-          gcloud storage ls -la gs://0trust-dev-tfstate/platform/ --recursive
+          gcloud storage ls -l -a gs://0trust-dev-tfstate/platform/ --recursive
