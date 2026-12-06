@@ -107,6 +107,10 @@ resource "cloudflare_zero_trust_access_application" "lab1_workforce_journey" {
       type = "public"
       uri  = "lab.0trust.dev/resilience-tabletop*"
     },
+    {
+      type = "public"
+      uri  = "lab.0trust.dev/api/*"
+    },
   ]
   session_duration          = var.session_duration
   allowed_idps              = [cloudflare_zero_trust_access_identity_provider.okta.id]

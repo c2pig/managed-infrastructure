@@ -5,4 +5,4 @@ Protects **Lab 1 (`lab.0trust.dev/workforce-journey*`)** behind Cloudflare Zero 
 - **GCS state prefix**: `platform/campus-access` (bucket `0trust-dev-tfstate`)
 - **Session duration**: `12h`
 - **Authorization**: Allows Okta group `temp-security-pass`; denies all other visitors with redirect to `https://0trust.dev/campus`.
-- **Scope**: Protects Lab 1 only (Labs 2–9 remain open until Phase 5).
+- **Scope**: Protects all 9 standalone labs (`lab.0trust.dev/<slug>*`) and all shared/proxied API endpoints (`lab.0trust.dev/api/*`, including `/api/campus/me`, `/api/lease/*`, and `/api/<slug>/*`). All lab SPAs authenticate via Access on `lab.0trust.dev/<slug>*` before calling `/api/*`.
