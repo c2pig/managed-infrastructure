@@ -111,6 +111,21 @@ locals {
       }
     ]
   )
+
+  private_lab_policies = concat(
+    length(local.internal_allowlist_includes) > 0 ? [
+      {
+        id         = cloudflare_zero_trust_access_policy.allow_internal_labs[0].id
+        precedence = 1
+      }
+    ] : [],
+    [
+      {
+        id         = cloudflare_zero_trust_access_policy.deny_others.id
+        precedence = length(local.internal_allowlist_includes) > 0 ? 2 : 1
+      }
+    ]
+  )
 }
 
 resource "cloudflare_zero_trust_access_application" "lab1_workforce_journey" {
@@ -158,22 +173,7 @@ resource "cloudflare_zero_trust_access_application" "private_labs" {
   allowed_idps              = [cloudflare_zero_trust_access_identity_provider.okta.id]
   auto_redirect_to_identity = true
   custom_deny_url           = var.custom_deny_url
-
-  policies = length(local.internal_allowlist_includes) > 0 ? [
-    {
-      id         = cloudflare_zero_trust_access_policy.allow_internal_labs[0].id
-      precedence = 1
-    },
-    {
-      id         = cloudflare_zero_trust_access_policy.deny_others.id
-      precedence = 2
-    }
-  ] : [
-    {
-      id         = cloudflare_zero_trust_access_policy.deny_others.id
-      precedence = 1
-    }
-  ]
+  policies                  = local.private_lab_policies
 }
 
 resource "cloudflare_zero_trust_access_service_token" "lab_router_pages_origin" {
