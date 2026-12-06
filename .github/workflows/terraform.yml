@@ -55,6 +55,8 @@ jobs:
       TF_VAR_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       TF_VAR_tenant_id: ${{ secrets.ENTRA_EXT_TENANT_ID }}
       TF_VAR_tenant_subdomain: ${{ secrets.ENTRA_EXT_SUBDOMAIN }}
+      TF_VAR_okta_client_secret: ${{ secrets.OKTA_CLOUDFLARE_CLIENT_SECRET }}
+      TF_VAR_entra_okta_federation_client_secret: ${{ secrets.ENTRA_OKTA_FEDERATION_CLIENT_SECRET }}
     steps:
       - name: Checkout managed-infrastructure
         uses: actions/checkout@v4
@@ -108,6 +110,8 @@ jobs:
       TF_VAR_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       TF_VAR_tenant_id: ${{ secrets.ENTRA_EXT_TENANT_ID }}
       TF_VAR_tenant_subdomain: ${{ secrets.ENTRA_EXT_SUBDOMAIN }}
+      TF_VAR_okta_client_secret: ${{ secrets.OKTA_CLOUDFLARE_CLIENT_SECRET }}
+      TF_VAR_entra_okta_federation_client_secret: ${{ secrets.ENTRA_OKTA_FEDERATION_CLIENT_SECRET }}
     steps:
       - name: Checkout managed-infrastructure
         uses: actions/checkout@v4

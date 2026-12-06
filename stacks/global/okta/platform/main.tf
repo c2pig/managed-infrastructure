@@ -24,7 +24,7 @@ resource "okta_idp_oidc" "entra_security_pass" {
   issuer_url            = "https://${var.entra_ext_tenant_id}.ciamlogin.com/${var.entra_ext_tenant_id}/v2.0"
 
   client_id               = data.terraform_remote_state.entra_applications.outputs.okta_federation_client_id
-  client_secret           = data.terraform_remote_state.entra_applications.outputs.okta_federation_client_secret
+  client_secret           = var.entra_okta_federation_client_secret
   scopes                  = ["openid", "profile", "email"]
   protocol_type           = "OIDC"
   request_signature_scope = "NONE"
@@ -35,6 +35,13 @@ resource "okta_idp_oidc" "entra_security_pass" {
   profile_master      = false
   username_template   = "idpuser.email"
   account_link_action = "AUTO"
+
+  lifecycle {
+    precondition {
+      condition     = var.entra_okta_federation_client_secret != ""
+      error_message = "Set TF_VAR_entra_okta_federation_client_secret (secrets.ENTRA_OKTA_FEDERATION_CLIENT_SECRET) — plaintext remote_state secret outputs have been removed."
+    }
+  }
 }
 
 data "okta_user_profile_mapping_source" "user" {}

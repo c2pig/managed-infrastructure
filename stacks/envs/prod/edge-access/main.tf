@@ -24,7 +24,7 @@ resource "cloudflare_zero_trust_access_identity_provider" "okta" {
     token_url        = "${var.okta_account}/oauth2/v1/token"
     certs_url        = "${var.okta_account}/oauth2/v1/keys"
     client_id        = data.terraform_remote_state.okta.outputs.cloudflare_app_client_id
-    client_secret    = data.terraform_remote_state.okta.outputs.cloudflare_app_client_secret
+    client_secret    = var.okta_client_secret
     scopes           = ["openid", "email", "profile", "groups"]
     claims           = ["name", "groups"]
     email_claim_name = "email"
@@ -33,6 +33,11 @@ resource "cloudflare_zero_trust_access_identity_provider" "okta" {
 
   lifecycle {
     create_before_destroy = true
+
+    precondition {
+      condition     = var.okta_client_secret != ""
+      error_message = "Set TF_VAR_okta_client_secret (secrets.OKTA_CLOUDFLARE_CLIENT_SECRET) — plaintext remote_state secret outputs have been removed."
+    }
   }
 }
 
