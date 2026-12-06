@@ -62,6 +62,13 @@ resource "azuread_application_password" "ciam" {
   application_id    = azuread_application.ciam.id
   display_name      = "${var.app_display_name}-pages"
   end_date_relative = var.client_secret_end_date_relative
+
+  lifecycle {
+    ignore_changes = [
+      display_name,
+      end_date_relative,
+    ]
+  }
 }
 
 resource "azuread_app_role_assignment" "graph_perms" {
