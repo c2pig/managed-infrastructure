@@ -12,6 +12,15 @@ on:
       - 'workers/jit-access-cleanup/**'
       - '.github/workflows/jit-access-cleanup-worker.yml'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Action to execute'
+        required: false
+        type: choice
+        default: 'deploy'
+        options:
+          - deploy
+          - verify-cron-logs
 
 permissions:
   contents: read
@@ -24,6 +33,7 @@ concurrency:
 jobs:
   test:
     name: Typecheck & Unit Tests
+    if: github.event_name != 'workflow_dispatch' || inputs.mode == 'deploy'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -51,7 +61,7 @@ jobs:
   deploy:
     name: Deploy 0trust-jit-access-cleanup Worker
     needs: test
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'deploy')) && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout managed-infrastructure
@@ -98,3 +108,48 @@ jobs:
           if [ "${#missing[@]}" -gt 0 ]; then
             echo "::warning::Missing Worker secrets (not in GitHub Secrets): ${missing[*]}. Provision via 'wrangler secret put' or repo secrets before verifying cron & cutting over from 0trust-campus-cleanup."
           fi
+
+  verify-cron-logs:
+    name: Verify Worker Status, Schedules, Secrets & Cron Telemetry
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'verify-cron-logs' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Inspect Worker Schedules, Secret Names, and Observability Telemetry
+        run: |
+          set -euo pipefail
+          BASE="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers"
+          AUTH="Authorization: Bearer ${CLOUDFLARE_API_TOKEN}"
+
+          echo "=== 0trust-jit-access-cleanup schedules ==="
+          curl -sS -H "$AUTH" "${BASE}/scripts/0trust-jit-access-cleanup/schedules" | jq .
+
+          echo "=== 0trust-jit-access-cleanup secrets (names only) ==="
+          curl -sS -H "$AUTH" "${BASE}/scripts/0trust-jit-access-cleanup/secrets" | jq '{success, result: [.result[]? | {name, type}]}'
+
+          echo "=== 0trust-jit-access-cleanup settings ==="
+          curl -sS -H "$AUTH" "${BASE}/scripts/0trust-jit-access-cleanup/settings" | jq '{success, result: {bindings: [.result.bindings[]? | {name, type, text: (if .type == "plain_text" then .text else "<redacted>" end)}], observability: .result.observability}}'
+
+          echo "=== 0trust-campus-cleanup existence check ==="
+          STATUS=$(curl -s -o /tmp/campus_resp.json -w '%{http_code}' -H "$AUTH" "${BASE}/scripts/0trust-campus-cleanup/schedules")
+          echo "HTTP status for 0trust-campus-cleanup/schedules: $STATUS"
+          cat /tmp/campus_resp.json | jq . || true
+
+          echo "=== Observability Telemetry Query (last 3 hours, 0trust-jit-access-cleanup) ==="
+          NOW_MS=$(($(date -u +%s) * 1000))
+          FROM_MS=$((NOW_MS - 3 * 3600 * 1000))
+          QUERY_PAYLOAD=$(jq -n --argjson from "$FROM_MS" --argjson to "$NOW_MS" '{
+            queryId: "verify-jit-access-cleanup",
+            timeframe: { from: $from, to: $to },
+            parameters: {
+              filters: [
+                { key: "$metadata.service", operation: "eq", value: "0trust-jit-access-cleanup", type: "string" }
+              ],
+              limit: 50
+            }
+          }')
+          curl -sS -X POST -H "$AUTH" -H "Content-Type: application/json" \
+            -d "$QUERY_PAYLOAD" \
+            "${BASE}/observability/telemetry/query" | jq .
