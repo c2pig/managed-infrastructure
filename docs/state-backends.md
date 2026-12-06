@@ -132,7 +132,7 @@ The legacy shared `github-cloudrun-deployer` SA and its project-wide `roles/run.
 
 ```bash
 # Confirm state objects exist in GCS with versioning enabled
-gcloud storage ls -la gs://0trust-dev-tfstate/platform/
+gcloud storage ls -l -a gs://0trust-dev-tfstate/platform/
 
 # Confirm no local state files remain uncommitted
 git status
