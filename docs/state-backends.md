@@ -137,3 +137,7 @@ gcloud storage ls -l -a gs://0trust-dev-tfstate/platform/
 # Confirm no local state files remain uncommitted
 git status
 ```
+
+> **Wave 6 State Migration Status (Completed 2026-12-06)**:
+> - `platform/campus-access/default.tfstate` → `platform/edge-access/default.tfstate` (migrated, `terraform plan` = `No changes`, legacy object deleted, backup stored in `platform/_backups/`).
+> - `platform/entra-external-lab1/default.tfstate` → `platform/workforce-ciam/default.tfstate` (migrated with `moved {}` blocks, `terraform plan` = `No changes`, legacy object deleted, backup stored in `platform/_backups/`).

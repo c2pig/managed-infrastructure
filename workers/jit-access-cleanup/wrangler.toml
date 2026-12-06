@@ -18,7 +18,7 @@ OKTA_GROUP_ID = "00g1amr4pg2XEj9MW698"
 ENTRA_TENANT_ID = "3127abc7-4737-4bf9-add4-601c3f4ab2d8"
 CF_ACCOUNT_ID = "8c9754c0369355205dc5bbd30dc023f3"
 PASS_TTL_HOURS = "12"
-DRY_RUN = "true"
+DRY_RUN = "false"
 
 # Secrets (provision via `wrangler secret put` — never commit secrets):
 # - OKTA_API_TOKEN
