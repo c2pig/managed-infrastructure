@@ -31,15 +31,15 @@ jobs:
       matrix:
         dir:
           - stacks/envs/prod/gcp/foundation
+          - stacks/envs/prod/edge-access
+          - stacks/envs/prod/workforce-ciam
           - stacks/global/cloudflare/platform
           - stacks/global/cloudflare/access
           - stacks/global/entra/platform
           - stacks/global/entra/applications
           - stacks/global/auth0/platform
           - stacks/global/okta/platform
-          - stacks/showcase/entra-external-lab1
           - stacks/showcase/cross-cloud-agent-identity
-          - stacks/showcase/campus-access
           - modules/cloud-run-lab
           - modules/cloudflare-pages-lab
           - modules/entra-external-ciam
@@ -56,6 +56,30 @@ jobs:
         run: |
           terraform init -backend=false -input=false
           terraform validate
+
+  labs-tfvars-sync:
+    name: Verify labs.auto.tfvars.json Sync (@c2pig/lab-contracts)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout managed-infrastructure
+        uses: actions/checkout@v4
+        with:
+          path: managed-infrastructure
+
+      - name: Checkout 0trust.dev (@c2pig/lab-contracts)
+        uses: actions/checkout@v4
+        with:
+          repository: c2pig/0trust.dev
+          path: 0trust.dev
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check labs.auto.tfvars.json parity
+        working-directory: managed-infrastructure
+        run: node scripts/generate-labs-tfvars.mjs --hub-dir ../0trust.dev --check
 
   tflint:
     name: TFLint

@@ -65,53 +65,60 @@ resource "cloudflare_zero_trust_access_policy" "deny_others" {
   ]
 }
 
-resource "cloudflare_zero_trust_access_application" "lab1_workforce_journey" {
-  account_id = var.account_id
-  name       = "0trust.dev Campus Labs — Security Pass"
-  type       = "self_hosted"
-  domain     = var.app_domain
-  destinations = [
-    {
+locals {
+  public_lab_destinations = concat(
+    [
+      for lab in var.public_labs : {
+        type = "public"
+        uri  = "lab.0trust.dev${lab.route_path}*"
+      }
+    ],
+    [
+      {
+        type = "public"
+        uri  = "lab.0trust.dev/api/*"
+      }
+    ]
+  )
+
+  private_lab_destinations = [
+    for lab in var.private_labs : {
       type = "public"
-      uri  = "lab.0trust.dev/workforce-journey*"
-    },
-    {
-      type = "public"
-      uri  = "lab.0trust.dev/agentic-transaction*"
-    },
-    {
-      type = "public"
-      uri  = "lab.0trust.dev/secops-resilience*"
-    },
-    {
-      type = "public"
-      uri  = "lab.0trust.dev/devsecops-gatekeeper*"
-    },
-    {
-      type = "public"
-      uri  = "lab.0trust.dev/sase-tunnel*"
-    },
-    {
-      type = "public"
-      uri  = "lab.0trust.dev/secops-soar*"
-    },
-    {
-      type = "public"
-      uri  = "lab.0trust.dev/data-byok*"
-    },
-    {
-      type = "public"
-      uri  = "lab.0trust.dev/grc-compliance*"
-    },
-    {
-      type = "public"
-      uri  = "lab.0trust.dev/resilience-tabletop*"
-    },
-    {
-      type = "public"
-      uri  = "lab.0trust.dev/api/*"
-    },
+      uri  = "lab.0trust.dev${lab.route_path}*"
+    }
   ]
+
+  all_lab_pages_destinations = [
+    for lab in concat(var.public_labs, var.private_labs) : {
+      type = "public"
+      uri  = "${trimprefix(lab.repo, "c2pig/")}.pages.dev"
+    }
+  ]
+
+  internal_allowlist_includes = concat(
+    [
+      for email in var.internal_allowlist_emails : {
+        email = {
+          email = email
+        }
+      }
+    ],
+    [
+      for domain in var.internal_allowlist_domains : {
+        email_domain = {
+          domain = domain
+        }
+      }
+    ]
+  )
+}
+
+resource "cloudflare_zero_trust_access_application" "lab1_workforce_journey" {
+  account_id                = var.account_id
+  name                      = "0trust.dev Campus Labs — Security Pass"
+  type                      = "self_hosted"
+  domain                    = var.app_domain
+  destinations              = local.public_lab_destinations
   session_duration          = var.session_duration
   allowed_idps              = [cloudflare_zero_trust_access_identity_provider.okta.id]
   auto_redirect_to_identity = true
@@ -125,6 +132,46 @@ resource "cloudflare_zero_trust_access_application" "lab1_workforce_journey" {
     {
       id         = cloudflare_zero_trust_access_policy.deny_others.id
       precedence = 2
+    }
+  ]
+}
+
+resource "cloudflare_zero_trust_access_policy" "allow_internal_labs" {
+  count = length(var.private_labs) > 0 && length(local.internal_allowlist_includes) > 0 ? 1 : 0
+
+  account_id       = var.account_id
+  name             = "Allow Internal Operators (Private Labs)"
+  decision         = "allow"
+  session_duration = var.session_duration
+  include          = local.internal_allowlist_includes
+}
+
+resource "cloudflare_zero_trust_access_application" "private_labs" {
+  count = length(var.private_labs) > 0 ? 1 : 0
+
+  account_id                = var.account_id
+  name                      = "0trust.dev Private Labs — Internal Allowlist"
+  type                      = "self_hosted"
+  domain                    = "lab.0trust.dev${var.private_labs[0].route_path}*"
+  destinations              = local.private_lab_destinations
+  session_duration          = var.session_duration
+  allowed_idps              = [cloudflare_zero_trust_access_identity_provider.okta.id]
+  auto_redirect_to_identity = true
+  custom_deny_url           = var.custom_deny_url
+
+  policies = length(local.internal_allowlist_includes) > 0 ? [
+    {
+      id         = cloudflare_zero_trust_access_policy.allow_internal_labs[0].id
+      precedence = 1
+    },
+    {
+      id         = cloudflare_zero_trust_access_policy.deny_others.id
+      precedence = 2
+    }
+  ] : [
+    {
+      id         = cloudflare_zero_trust_access_policy.deny_others.id
+      precedence = 1
     }
   ]
 }
@@ -150,48 +197,11 @@ resource "cloudflare_zero_trust_access_policy" "allow_lab_router_service_token" 
 }
 
 resource "cloudflare_zero_trust_access_application" "pages_origins" {
-  account_id = var.account_id
-  name       = "0trust.dev Raw Pages Origins (Router-Only)"
-  type       = "self_hosted"
-  domain     = "0trust-lab-workforce-journey.pages.dev"
-  destinations = [
-    {
-      type = "public"
-      uri  = "0trust-lab-workforce-journey.pages.dev"
-    },
-    {
-      type = "public"
-      uri  = "0trust-lab-agentic-transaction.pages.dev"
-    },
-    {
-      type = "public"
-      uri  = "0trust-lab-secops-resilience.pages.dev"
-    },
-    {
-      type = "public"
-      uri  = "0trust-lab-devsecops-gatekeeper.pages.dev"
-    },
-    {
-      type = "public"
-      uri  = "0trust-lab-sase-tunnel.pages.dev"
-    },
-    {
-      type = "public"
-      uri  = "0trust-lab-secops-soar.pages.dev"
-    },
-    {
-      type = "public"
-      uri  = "0trust-lab-data-byok.pages.dev"
-    },
-    {
-      type = "public"
-      uri  = "0trust-lab-grc-compliance.pages.dev"
-    },
-    {
-      type = "public"
-      uri  = "0trust-lab-resilience-tabletop.pages.dev"
-    },
-  ]
+  account_id      = var.account_id
+  name            = "0trust.dev Raw Pages Origins (Router-Only)"
+  type            = "self_hosted"
+  domain          = "0trust-lab-workforce-journey.pages.dev"
+  destinations    = local.all_lab_pages_destinations
   custom_deny_url = var.custom_deny_url
 
   policies = [

@@ -1,5 +1,5 @@
 module "entra_ciam" {
-  source = "../../../modules/entra-external-ciam"
+  source = "../../../../modules/entra-external-ciam"
 
   tenant_id             = var.tenant_id
   tenant_subdomain      = var.tenant_subdomain

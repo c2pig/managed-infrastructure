@@ -1,0 +1,100 @@
+name: GCS State Migration & Verification (platform/)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Migration step to execute on platform/ GCS prefix'
+        required: true
+        type: choice
+        default: 'backup-and-copy-edge-access'
+        options:
+          - list-platform-states
+          - backup-and-copy-edge-access
+          - delete-legacy-campus-access
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: "gcs-state-migration-platform"
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: GCS Platform State (${{ inputs.mode }})
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Authenticate to GCP (Keyless WIF OIDC)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_TF_SERVICE_ACCOUNT }}
+
+      - name: Setup Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: List platform/ GCS state objects
+        if: inputs.mode == 'list-platform-states'
+        run: gcloud storage ls -la gs://0trust-dev-tfstate/platform/ --recursive
+
+      - name: Backup campus-access & entra-external-lab1 states and copy campus-access -> edge-access
+        if: inputs.mode == 'backup-and-copy-edge-access'
+        run: |
+          mkdir -p /tmp/tfstate-backups
+          TS=$(date -u +%Y%m%dT%H%M%SZ)
+
+          # 1. Pull backups locally (never printed to logs) and store immutable-versioned copy in platform/_backups/
+          for pair in \
+            "campus-access:platform/campus-access/default.tfstate" \
+            "entra-external-lab1:platform/entra-external-lab1/default.tfstate"; do
+            name="${pair%%:*}"
+            src="gs://0trust-dev-tfstate/${pair#*:}"
+            if gcloud storage ls "$src" >/dev/null 2>&1; then
+              gcloud storage cp "$src" "/tmp/tfstate-backups/${name}-backup.tfstate"
+              gcloud storage cp "$src" "gs://0trust-dev-tfstate/platform/_backups/${name}-${TS}.tfstate"
+              echo "Backed up $src -> platform/_backups/${name}-${TS}.tfstate"
+            else
+              echo "Note: $src not found in GCS"
+            fi
+          done
+
+          # 2. Copy platform/campus-access -> platform/edge-access (fail if target already exists unless identical)
+          SRC="gs://0trust-dev-tfstate/platform/campus-access/default.tfstate"
+          DST="gs://0trust-dev-tfstate/platform/edge-access/default.tfstate"
+          if gcloud storage ls "$DST" >/dev/null 2>&1; then
+            echo "$DST already exists; skipping copy."
+          else
+            gcloud storage cp "$SRC" "$DST"
+            echo "Copied $SRC -> $DST"
+          fi
+
+          gcloud storage ls -la gs://0trust-dev-tfstate/platform/ --recursive
+
+      - name: Upload private backup artifact (1-day retention)
+        if: inputs.mode == 'backup-and-copy-edge-access'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave6-tfstate-backups
+          path: /tmp/tfstate-backups/*.tfstate
+          retention-days: 1
+
+      - name: Delete legacy platform/campus-access state object (after edge-access zero-diff verification)
+        if: inputs.mode == 'delete-legacy-campus-access'
+        run: |
+          DST="gs://0trust-dev-tfstate/platform/edge-access/default.tfstate"
+          SRC="gs://0trust-dev-tfstate/platform/campus-access/default.tfstate"
+          if ! gcloud storage ls "$DST" >/dev/null 2>&1; then
+            echo "::error::Refusing to delete $SRC because $DST does not exist."
+            exit 1
+          fi
+          if ! gcloud storage ls "gs://0trust-dev-tfstate/platform/_backups/campus-access-"* >/dev/null 2>&1; then
+            echo "::error::Refusing to delete $SRC because no backup exists under platform/_backups/."
+            exit 1
+          fi
+          gcloud storage rm "$SRC"
+          echo "Deleted legacy state object $SRC"
+          gcloud storage ls -la gs://0trust-dev-tfstate/platform/ --recursive

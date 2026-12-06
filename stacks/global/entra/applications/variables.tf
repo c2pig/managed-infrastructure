@@ -1,7 +1,7 @@
 variable "tenant_id" {
   type        = string
   default     = "3127abc7-4737-4bf9-add4-601c3f4ab2d8"
-  description = "Entra External ID (CIAM) tenant ID shared with stacks/showcase/entra-external-lab1."
+  description = "Entra External ID (CIAM) tenant ID shared with stacks/envs/prod/workforce-ciam."
 }
 
 variable "tenant_subdomain" {

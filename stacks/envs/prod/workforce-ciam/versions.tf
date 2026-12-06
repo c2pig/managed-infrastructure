@@ -3,7 +3,7 @@ terraform {
 
   backend "gcs" {
     bucket = "0trust-dev-tfstate"
-    prefix = "platform/entra-external-lab1"
+    prefix = "platform/workforce-ciam"
   }
 
   required_providers {

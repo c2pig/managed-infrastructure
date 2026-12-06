@@ -1,19 +1,6 @@
 name: Provision Platform Infrastructure (Terraform)
 
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - 'stacks/**'
-      - 'modules/**'
-      - '.github/workflows/terraform.yml'
-  push:
-    branches:
-      - main
-    paths:
-      - 'stacks/**'
-      - 'modules/**'
   workflow_dispatch:
     inputs:
       action:
@@ -28,9 +15,10 @@ on:
         description: 'Target GCS-backed stack'
         required: true
         type: choice
-        default: 'stacks/showcase/campus-access'
+        default: 'stacks/envs/prod/edge-access'
         options:
-          - stacks/showcase/campus-access
+          - stacks/envs/prod/edge-access
+          - stacks/envs/prod/workforce-ciam
           - stacks/envs/prod/gcp/foundation
           - stacks/global/cloudflare/platform
           - stacks/global/cloudflare/access
@@ -38,109 +26,35 @@ on:
           - stacks/global/entra/applications
           - stacks/global/auth0/platform
           - stacks/global/okta/platform
-          - stacks/showcase/entra-external-lab1
           - stacks/showcase/cross-cloud-agent-identity
 
 permissions:
   contents: read
 
 concurrency:
-  group: "terraform-managed-infrastructure-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'prod' }}"
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: "terraform-managed-infrastructure-${{ inputs.stack }}"
+  cancel-in-progress: false
 
 jobs:
-  detect:
-    name: Detect Changed GCS-Backed Stacks
-    runs-on: ubuntu-latest
-    outputs:
-      stacks: ${{ steps.detect.outputs.stacks }}
-      has_stacks: ${{ steps.detect.outputs.has_stacks }}
-    steps:
-      - name: Checkout managed-infrastructure
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Map changed paths to active GCS-backed stacks
-        id: detect
-        shell: bash
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            STACK="${{ inputs.stack }}"
-            JSON=$(jq -cn --arg s "$STACK" '[$s]')
-            echo "stacks=$JSON" >> "$GITHUB_OUTPUT"
-            echo "has_stacks=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            CHANGED=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}")
-          else
-            BEFORE="${{ github.event.before }}"
-            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
-              CHANGED=$(git diff-tree --no-commit-id --name-only -r "${{ github.sha }}")
-            else
-              CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}")
-            fi
-          fi
-
-          declare -a ACTIVE_STACKS=(
-            "stacks/envs/prod/gcp/foundation"
-            "stacks/global/cloudflare/platform"
-            "stacks/global/cloudflare/access"
-            "stacks/global/entra/platform"
-            "stacks/global/entra/applications"
-            "stacks/global/auth0/platform"
-            "stacks/global/okta/platform"
-            "stacks/showcase/entra-external-lab1"
-            "stacks/showcase/cross-cloud-agent-identity"
-            "stacks/showcase/campus-access"
-          )
-
-          declare -A SEEN=()
-          while IFS= read -r file; do
-            [ -z "$file" ] && continue
-            for s in "${ACTIVE_STACKS[@]}"; do
-              if [[ "$file" == "$s/"* ]]; then
-                SEEN["$s"]=1
-              fi
-            done
-            if [[ "$file" == "modules/entra-external-ciam/"* ]]; then
-              SEEN["stacks/showcase/entra-external-lab1"]=1
-            fi
-            if [[ "$file" == "modules/aws-gcp-oidc-trust/"* ]]; then
-              SEEN["stacks/showcase/cross-cloud-agent-identity"]=1
-            fi
-          done <<< "$CHANGED"
-
-          if [ "${#SEEN[@]}" -eq 0 ]; then
-            echo "stacks=[]" >> "$GITHUB_OUTPUT"
-            echo "has_stacks=false" >> "$GITHUB_OUTPUT"
-          else
-            JSON=$(printf '%s\n' "${!SEEN[@]}" | sort | jq -R . | jq -cs .)
-            echo "stacks=$JSON" >> "$GITHUB_OUTPUT"
-            echo "has_stacks=true" >> "$GITHUB_OUTPUT"
-          fi
-
   plan:
-    name: Terraform Plan (${{ matrix.stack }})
-    needs: detect
-    if: needs.detect.outputs.has_stacks == 'true' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.action == 'plan'))
+    name: Terraform Plan (${{ inputs.stack }})
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'plan' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
-    strategy:
-      fail-fast: false
-      matrix:
-        stack: ${{ fromJson(needs.detect.outputs.stacks) }}
     defaults:
       run:
-        working-directory: ${{ matrix.stack }}
+        working-directory: ${{ inputs.stack }}
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       OKTA_API_TOKEN: ${{ secrets.OKTA_API_TOKEN }}
+      ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+      ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
+      ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
       TF_VAR_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TF_VAR_tenant_id: ${{ secrets.ENTRA_EXT_TENANT_ID }}
+      TF_VAR_tenant_subdomain: ${{ secrets.ENTRA_EXT_SUBDOMAIN }}
     steps:
       - name: Checkout managed-infrastructure
         uses: actions/checkout@v4
@@ -175,25 +89,25 @@ jobs:
         run: terraform plan -input=false -no-color
 
   apply:
-    name: Terraform Apply (${{ matrix.stack }})
-    needs: detect
-    if: needs.detect.outputs.has_stacks == 'true' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.action == 'apply'))
+    name: Terraform Apply (${{ inputs.stack }})
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'apply' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     permissions:
       contents: read
       id-token: write
-    strategy:
-      fail-fast: false
-      matrix:
-        stack: ${{ fromJson(needs.detect.outputs.stacks) }}
     defaults:
       run:
-        working-directory: ${{ matrix.stack }}
+        working-directory: ${{ inputs.stack }}
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       OKTA_API_TOKEN: ${{ secrets.OKTA_API_TOKEN }}
+      ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+      ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
+      ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
       TF_VAR_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TF_VAR_tenant_id: ${{ secrets.ENTRA_EXT_TENANT_ID }}
+      TF_VAR_tenant_subdomain: ${{ secrets.ENTRA_EXT_SUBDOMAIN }}
     steps:
       - name: Checkout managed-infrastructure
         uses: actions/checkout@v4

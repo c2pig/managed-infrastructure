@@ -1,0 +1,15 @@
+{
+  "name": "0trust-jit-access-cleanup",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Hourly Cloudflare Worker cron that deprovisions expired (>12h) Security Pass visitors across Cloudflare Access, Okta, and Entra External ID.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test src/index.test.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250224.0",
+    "typescript": "^5.7.3"
+  }
+}

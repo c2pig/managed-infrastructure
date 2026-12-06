@@ -1,0 +1,100 @@
+name: JIT Access Cleanup Worker (0trust-jit-access-cleanup)
+
+on:
+  pull_request:
+    paths:
+      - 'workers/jit-access-cleanup/**'
+      - '.github/workflows/jit-access-cleanup-worker.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'workers/jit-access-cleanup/**'
+      - '.github/workflows/jit-access-cleanup-worker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: "cloudflare-worker-0trust-jit-access-cleanup"
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Typecheck & Unit Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workers/jit-access-cleanup
+    steps:
+      - name: Checkout managed-infrastructure
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: workers/jit-access-cleanup/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run Unit Tests
+        run: npm test
+
+  deploy:
+    name: Deploy 0trust-jit-access-cleanup Worker
+    needs: test
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout managed-infrastructure
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: workers/jit-access-cleanup/package-lock.json
+
+      - name: Install dependencies
+        working-directory: workers/jit-access-cleanup
+        run: npm ci
+
+      - name: Deploy 0trust-jit-access-cleanup Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: workers/jit-access-cleanup
+          command: deploy
+
+      - name: Sync Optional Worker Secrets (if configured in GitHub Secrets)
+        working-directory: workers/jit-access-cleanup
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OKTA_API_TOKEN: ${{ secrets.OKTA_API_TOKEN }}
+          ENTRA_CLEANUP_CLIENT_ID: ${{ secrets.ENTRA_CLEANUP_CLIENT_ID }}
+          ENTRA_CLEANUP_CLIENT_SECRET: ${{ secrets.ENTRA_CLEANUP_CLIENT_SECRET }}
+          CF_ACCESS_API_TOKEN: ${{ secrets.CF_ACCESS_API_TOKEN }}
+        run: |
+          missing=()
+          for name in OKTA_API_TOKEN ENTRA_CLEANUP_CLIENT_ID ENTRA_CLEANUP_CLIENT_SECRET CF_ACCESS_API_TOKEN; do
+            val="${!name:-}"
+            if [ -n "$val" ]; then
+              printf '%s' "$val" | npx wrangler secret put "$name"
+            else
+              missing+=("$name")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::warning::Missing Worker secrets (not in GitHub Secrets): ${missing[*]}. Provision via 'wrangler secret put' or repo secrets before verifying cron & cutting over from 0trust-campus-cleanup."
+          fi
