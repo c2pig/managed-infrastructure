@@ -33,3 +33,10 @@ variable "lab1_url" {
   default     = "https://lab.0trust.dev/workforce-journey"
   description = "Lab 1 URL for the optional Okta bookmark tile."
 }
+
+variable "entra_okta_federation_client_secret" {
+  type        = string
+  sensitive   = true
+  default     = ""
+  description = "Entra 0trust-okta-federation OIDC client secret (supply via TF_VAR_entra_okta_federation_client_secret)."
+}

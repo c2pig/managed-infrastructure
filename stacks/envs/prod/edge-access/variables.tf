@@ -111,3 +111,10 @@ variable "internal_allowlist_domains" {
   default     = []
   description = "Email domains allowed to access private_labs."
 }
+
+variable "okta_client_secret" {
+  type        = string
+  sensitive   = true
+  default     = ""
+  description = "Okta cloudflare-access OAuth client secret (supply via TF_VAR_okta_client_secret)."
+}

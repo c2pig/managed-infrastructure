@@ -17,9 +17,3 @@ output "lab_router_service_token_client_id" {
   value       = cloudflare_zero_trust_access_service_token.lab_router_pages_origin.client_id
   description = "CF-Access-Client-Id for 0trust-lab-router -> *.pages.dev origin requests."
 }
-
-output "lab_router_service_token_client_secret" {
-  value       = cloudflare_zero_trust_access_service_token.lab_router_pages_origin.client_secret
-  sensitive   = true
-  description = "CF-Access-Client-Secret for 0trust-lab-router -> *.pages.dev origin requests."
-}
