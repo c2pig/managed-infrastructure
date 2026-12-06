@@ -142,6 +142,7 @@ jobs:
           FROM_MS=$((NOW_MS - 3 * 3600 * 1000))
           QUERY_PAYLOAD=$(jq -n --argjson from "$FROM_MS" --argjson to "$NOW_MS" '{
             queryId: "verify-jit-access-cleanup",
+            view: "events",
             timeframe: { from: $from, to: $to },
             parameters: {
               filters: [
