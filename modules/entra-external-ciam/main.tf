@@ -85,4 +85,8 @@ resource "azuread_group" "privileged" {
   security_enabled = true
   mail_enabled     = false
   owners           = [data.azuread_client_config.current.object_id]
+
+  lifecycle {
+    ignore_changes = [owners]
+  }
 }
