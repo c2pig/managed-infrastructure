@@ -87,7 +87,7 @@ managed-infrastructure/
 │   │   └── okta/platform/                # Okta Security Pass group, Entra OIDC IdP, 1FA policies & lab bookmarks
 │   └── showcase/
 │       └── cross-cloud-agent-identity/   # AWS/GCP OIDC trust + Python 3.12 Lambda + export-env.sh
-├── workers/                              # Cloudflare Worker cron jobs (0trust-campus-cleanup -> 0trust-jit-access-cleanup)
+├── workers/                              # Cloudflare Worker cron jobs (0trust-jit-access-cleanup)
 └── scripts/                              # generate-labs-tfvars.mjs & inventory helpers
 ```
 
