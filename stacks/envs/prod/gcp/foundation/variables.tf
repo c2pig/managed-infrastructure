@@ -115,12 +115,13 @@ variable "github_lab_repos" {
     "c2pig/0trust-lab-data-byok",
     "c2pig/0trust-lab-grc-compliance",
     "c2pig/0trust-lab-resilience-tabletop",
+    "c2pig/0trust-agentic-ai",
   ]
-  description = "Explicit list of c2pig/0trust-lab-* repositories permitted to impersonate their dedicated per-lab deployer SA via WIF OIDC."
+  description = "Explicit list of c2pig/0trust-lab-* (and 0trust-agentic-ai) repositories permitted to impersonate their dedicated per-lab deployer SA via WIF OIDC."
 
   validation {
-    condition     = alltrue([for repo in var.github_lab_repos : can(regex("^[a-zA-Z0-9-]+/0trust-lab-[a-z0-9-]+$", repo))])
-    error_message = "Every entry in github_lab_repos must match <owner>/0trust-lab-<slug>."
+    condition     = alltrue([for repo in var.github_lab_repos : can(regex("^[a-zA-Z0-9-]+/0trust-(lab-)?[a-z0-9-]+$", repo))])
+    error_message = "Every entry in github_lab_repos must match <owner>/0trust-lab-<slug> or <owner>/0trust-<slug>."
   }
 }
 
