@@ -105,7 +105,19 @@ locals {
 
   # Every Pages deployment also gets its own <id>.<project>.pages.dev host, which the exact
   # project hostname does not cover. Repos listed here have those hosts gated too.
-  repos_with_gated_deployment_hosts = ["c2pig/0trust-devsecops-supply-chain"]
+  repos_with_gated_deployment_hosts = [
+    "c2pig/0trust-devsecops-supply-chain",
+    "c2pig/0trust-agentic-ai-security",
+    "c2pig/0trust-lab-workforce-journey",
+    "c2pig/0trust-lab-agentic-transaction",
+    "c2pig/0trust-lab-secops-resilience",
+    "c2pig/0trust-lab-devsecops-gatekeeper",
+    "c2pig/0trust-lab-sase-tunnel",
+    "c2pig/0trust-lab-secops-soar",
+    "c2pig/0trust-lab-data-byok",
+    "c2pig/0trust-lab-grc-compliance",
+    "c2pig/0trust-lab-resilience-tabletop",
+  ]
 
   all_lab_pages_destinations = concat(
     [
