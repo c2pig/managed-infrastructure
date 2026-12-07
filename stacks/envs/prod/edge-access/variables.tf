@@ -109,7 +109,7 @@ variable "new_labs" {
   default = [
     {
       id         = "agentic-ai"
-      repo       = "c2pig/0trust-agentic-ai"
+      repo       = "c2pig/0trust-agentic-ai-security"
       route_path = "/agentic-ai"
     }
   ]
