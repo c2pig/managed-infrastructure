@@ -111,6 +111,11 @@ variable "new_labs" {
       id         = "agentic-ai"
       repo       = "c2pig/0trust-agentic-ai-security"
       route_path = "/agentic-ai"
+    },
+    {
+      id         = "workforce-identity"
+      repo       = "c2pig/0trust-workforce-identity"
+      route_path = "/workforce-identity"
     }
   ]
   description = "Parallel workbenches served under new-lab.0trust.dev/*, gated by Okta temp-security-pass."
