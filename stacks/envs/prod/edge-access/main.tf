@@ -99,11 +99,15 @@ locals {
     }
   ]
 
+  # Cloudflare rejects an Access destination for a Pages project that does not exist yet
+  # ("domain does not belong to zone"). Remove a repo from this list once its project is created.
+  repos_without_pages_project = ["c2pig/0trust-workforce-identity"]
+
   all_lab_pages_destinations = [
     for lab in concat(var.public_labs, var.private_labs, var.new_labs) : {
       type = "public"
       uri  = "${trimprefix(lab.repo, "c2pig/")}.pages.dev"
-    }
+    } if !contains(local.repos_without_pages_project, lab.repo)
   ]
 
   internal_allowlist_includes = concat(
