@@ -84,16 +84,10 @@ locals {
         uri  = "lab.0trust.dev/api/*"
       }
     ],
-    [
-      for lab in var.new_labs : {
-        type = "public"
-        uri  = "new-lab.0trust.dev${lab.route_path}*"
-      }
-    ],
     length(var.new_labs) > 0 ? [
       {
         type = "public"
-        uri  = "new-lab.0trust.dev/api/*"
+        uri  = "new-lab.0trust.dev/*"
       }
     ] : []
   )
