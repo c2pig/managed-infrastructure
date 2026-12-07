@@ -103,12 +103,24 @@ locals {
   # ("domain does not belong to zone"). Remove a repo from this list once its project is created.
   repos_without_pages_project = ["c2pig/0trust-workforce-identity"]
 
-  all_lab_pages_destinations = [
-    for lab in concat(var.public_labs, var.private_labs, var.new_labs) : {
-      type = "public"
-      uri  = "${trimprefix(lab.repo, "c2pig/")}.pages.dev"
-    } if !contains(local.repos_without_pages_project, lab.repo)
-  ]
+  # Every Pages deployment also gets its own <id>.<project>.pages.dev host, which the exact
+  # project hostname does not cover. Repos listed here have those hosts gated too.
+  repos_with_gated_deployment_hosts = ["c2pig/0trust-devsecops-supply-chain"]
+
+  all_lab_pages_destinations = concat(
+    [
+      for lab in concat(var.public_labs, var.private_labs, var.new_labs) : {
+        type = "public"
+        uri  = "${trimprefix(lab.repo, "c2pig/")}.pages.dev"
+      } if !contains(local.repos_without_pages_project, lab.repo)
+    ],
+    [
+      for repo in local.repos_with_gated_deployment_hosts : {
+        type = "public"
+        uri  = "*.${trimprefix(repo, "c2pig/")}.pages.dev"
+      }
+    ]
+  )
 
   internal_allowlist_includes = concat(
     [
