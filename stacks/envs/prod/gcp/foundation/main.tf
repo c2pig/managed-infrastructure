@@ -24,6 +24,13 @@ locals {
     repo => trimprefix(trimprefix(split("/", repo)[1], "0trust-lab-"), "0trust-")
   }
 
+  # GCP service account IDs are limited to 30 chars; "sa-deploy-" + the full repo slug overflows for
+  # c2pig/0trust-devsecops-supply-chain (32). Override ONLY the SA account_id; the slug itself still
+  # drives the tfstate prefix (labs/<slug>/) and WIF bindings.
+  lab_deployer_sa_slug_overrides = {
+    "c2pig/0trust-devsecops-supply-chain" = "devsecops-sc"
+  }
+
   allowed_github_repos = concat(
     local.all_lab_repos,
     [var.github_hub_repo, var.github_infra_repo]
@@ -311,7 +318,7 @@ resource "google_service_account" "lab_deployer" {
   for_each = local.lab_repo_slugs
 
   project      = local.project_id
-  account_id   = "sa-deploy-${each.value}"
+  account_id   = "sa-deploy-${lookup(local.lab_deployer_sa_slug_overrides, each.key, each.value)}"
   display_name = "GitHub Actions Deployer (${each.value})"
   description  = "Dedicated keyless OIDC deployer SA for ${each.key}."
 
