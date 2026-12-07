@@ -15,6 +15,8 @@ locals {
     "sts.googleapis.com",
     "billingbudgets.googleapis.com",
     "aiplatform.googleapis.com",
+    "cloudkms.googleapis.com",
+    "dlp.googleapis.com",
   ])
 
   all_lab_repos = concat(var.github_lab_repos, var.github_new_lab_repos)
