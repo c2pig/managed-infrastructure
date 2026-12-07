@@ -61,7 +61,7 @@ jobs:
       TF_VAR_entra_okta_federation_client_secret: ${{ secrets.ENTRA_OKTA_FEDERATION_CLIENT_SECRET }}
     steps:
       - name: Checkout managed-infrastructure
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Verify WIF OIDC Secrets Configured
         env:
@@ -74,13 +74,13 @@ jobs:
           fi
 
       - name: Authenticate to GCP (Keyless WIF OIDC for GCS Backend)
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
         with:
           workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
           service_account: ${{ secrets.GCP_TF_SERVICE_ACCOUNT }}
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
           terraform_version: "1.11.4"
 
@@ -118,7 +118,7 @@ jobs:
       TF_VAR_entra_okta_federation_client_secret: ${{ secrets.ENTRA_OKTA_FEDERATION_CLIENT_SECRET }}
     steps:
       - name: Checkout managed-infrastructure
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Verify WIF OIDC Secrets Configured
         env:
@@ -131,13 +131,13 @@ jobs:
           fi
 
       - name: Authenticate to GCP (Keyless WIF OIDC for GCS Backend)
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
         with:
           workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
           service_account: ${{ secrets.GCP_TF_SERVICE_ACCOUNT }}
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
           terraform_version: "1.11.4"
 
