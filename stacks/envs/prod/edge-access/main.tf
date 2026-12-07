@@ -83,7 +83,19 @@ locals {
         type = "public"
         uri  = "lab.0trust.dev/api/*"
       }
-    ]
+    ],
+    [
+      for flagship in var.public_flagships : {
+        type = "public"
+        uri  = "new-lab.0trust.dev${flagship.route_path}*"
+      }
+    ],
+    length(var.public_flagships) > 0 ? [
+      {
+        type = "public"
+        uri  = "new-lab.0trust.dev/api/*"
+      }
+    ] : []
   )
 
   private_lab_destinations = [
@@ -94,7 +106,7 @@ locals {
   ]
 
   all_lab_pages_destinations = [
-    for lab in concat(var.public_labs, var.private_labs) : {
+    for lab in concat(var.public_labs, var.private_labs, var.public_flagships) : {
       type = "public"
       uri  = "${trimprefix(lab.repo, "c2pig/")}.pages.dev"
     }
