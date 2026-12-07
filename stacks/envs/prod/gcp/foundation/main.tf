@@ -19,7 +19,7 @@ locals {
 
   lab_repo_slugs = {
     for repo in var.github_lab_repos :
-    repo => trimprefix(split("/", repo)[1], "0trust-lab-")
+    repo => trimprefix(trimprefix(split("/", repo)[1], "0trust-lab-"), "0trust-")
   }
 
   allowed_github_repos = concat(
