@@ -180,6 +180,17 @@ resource "okta_app_group_assignment" "campus_labs_temp_pass" {
   group_id = okta_group.temp_security_pass.id
 }
 
+resource "okta_app_bookmark" "consultant_workbench_hub" {
+  label                 = "0trust.dev — Security Consultant Hub"
+  url                   = "https://new-lab.0trust.dev/"
+  authentication_policy = okta_app_signon_policy.security_pass.id
+}
+
+resource "okta_app_group_assignment" "consultant_workbench_hub_temp_pass" {
+  app_id   = okta_app_bookmark.consultant_workbench_hub.id
+  group_id = okta_group.temp_security_pass.id
+}
+
 # Skip Okta Verify / Passkey enrollment and 2FA prompts for Entra Security Pass visitors
 resource "okta_policy_mfa" "security_pass" {
   name            = "Security Pass — Skip Okta MFA Enrollment"
