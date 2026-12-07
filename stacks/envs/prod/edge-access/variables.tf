@@ -100,6 +100,22 @@ variable "private_labs" {
   description = "Private labs generated from @c2pig/lab-contracts (labs.auto.tfvars.json), gated by internal allowlist policy."
 }
 
+variable "public_flagships" {
+  type = list(object({
+    id         = string
+    repo       = string
+    route_path = string
+  }))
+  default = [
+    {
+      id         = "agentic-ai"
+      repo       = "c2pig/0trust-flagship-agentic-ai"
+      route_path = "/agentic-ai"
+    }
+  ]
+  description = "Parallel Flagship workbenches served under new-lab.0trust.dev/*, gated by Okta temp-security-pass."
+}
+
 variable "internal_allowlist_emails" {
   type        = list(string)
   default     = []
