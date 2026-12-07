@@ -17,13 +17,15 @@ locals {
     "aiplatform.googleapis.com",
   ])
 
+  all_lab_repos = concat(var.github_lab_repos, var.github_new_lab_repos)
+
   lab_repo_slugs = {
-    for repo in var.github_lab_repos :
+    for repo in local.all_lab_repos :
     repo => trimprefix(trimprefix(split("/", repo)[1], "0trust-lab-"), "0trust-")
   }
 
   allowed_github_repos = concat(
-    var.github_lab_repos,
+    local.all_lab_repos,
     [var.github_hub_repo, var.github_infra_repo]
   )
 
