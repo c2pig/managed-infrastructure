@@ -198,9 +198,17 @@ resource "google_cloud_run_v2_service" "lab" {
     }
   }
 
+  # The deploy workflow (google-github-actions/deploy-cloudrun) owns the image and stamps its own
+  # labels and client fields on every deploy. Ignoring them keeps lab plans clean instead of
+  # rolling a new revision just to strip deploy metadata.
   lifecycle {
     ignore_changes = [
       template[0].containers[0].image,
+      labels,
+      template[0].labels,
+      client,
+      client_version,
+      scaling,
     ]
   }
 
