@@ -4,6 +4,8 @@ name: Terraform CI (Format, Validate, Lint & Security Scan)
 # 18-job layout (fmt + 14-dir validate matrix + sync + tflint + trivy) cost ~18
 # minutes per run. Work is now grouped into 2 jobs (~2 billable minutes of
 # overhead), runs only when relevant files change, and supersedes stale runs.
+# The repo is now public (free Actions minutes); keep this layout in case it
+# ever returns to private.
 
 on:
   pull_request:
