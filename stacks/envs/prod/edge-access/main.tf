@@ -71,6 +71,10 @@ resource "cloudflare_zero_trust_access_policy" "deny_others" {
 }
 
 locals {
+  # Workbenches (new-lab.0trust.dev) come from the shared registry; legacy labs from labs.auto.tfvars.json.
+  workbenches = jsondecode(file("${path.module}/../workbenches.json")).workbenches
+  new_labs    = [for w in local.workbenches : { id = w.id, repo = w.repo, route_path = w.route_path }]
+
   public_lab_destinations = concat(
     [
       for lab in var.public_labs : {
@@ -84,7 +88,7 @@ locals {
         uri  = "lab.0trust.dev/api/*"
       }
     ],
-    length(var.new_labs) > 0 ? [
+    length(local.new_labs) > 0 ? [
       {
         type = "public"
         uri  = "new-lab.0trust.dev/*"
@@ -100,30 +104,20 @@ locals {
   ]
 
   # Cloudflare rejects an Access destination for a Pages project that does not exist yet
-  # ("domain does not belong to zone"). Remove a repo from this list once its project is created.
-  repos_without_pages_project = ["c2pig/0trust-workforce-identity"]
+  # ("domain does not belong to zone"). Set "pages_project": true in workbenches.json once it exists.
+  repos_without_pages_project = [for w in local.workbenches : w.repo if !w.pages_project]
 
   # Every Pages deployment also gets its own <id>.<project>.pages.dev host, which the exact
-  # project hostname does not cover. Repos listed here have those hosts gated too.
-  repos_with_gated_deployment_hosts = [
-    "c2pig/0trust-agent-federated-identity",
-    "c2pig/0trust-sase-data-secops",
-    "c2pig/0trust-devsecops-supply-chain",
-    "c2pig/0trust-agentic-ai-security",
-    "c2pig/0trust-lab-workforce-journey",
-    "c2pig/0trust-lab-agentic-transaction",
-    "c2pig/0trust-lab-secops-resilience",
-    "c2pig/0trust-lab-devsecops-gatekeeper",
-    "c2pig/0trust-lab-sase-tunnel",
-    "c2pig/0trust-lab-secops-soar",
-    "c2pig/0trust-lab-data-byok",
-    "c2pig/0trust-lab-grc-compliance",
-    "c2pig/0trust-lab-resilience-tabletop",
-  ]
+  # project hostname does not cover, so every lab with a Pages project has those hosts gated.
+  # Workbenches are listed newest first to keep the existing Access destination order.
+  repos_with_gated_deployment_hosts = concat(
+    reverse([for w in local.workbenches : w.repo if w.pages_project]),
+    [for lab in concat(var.public_labs, var.private_labs) : lab.repo],
+  )
 
   all_lab_pages_destinations = concat(
     [
-      for lab in concat(var.public_labs, var.private_labs, var.new_labs) : {
+      for lab in concat(var.public_labs, var.private_labs, local.new_labs) : {
         type = "public"
         uri  = "${trimprefix(lab.repo, "c2pig/")}.pages.dev"
       } if !contains(local.repos_without_pages_project, lab.repo)

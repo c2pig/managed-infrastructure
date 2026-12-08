@@ -1,0 +1,37 @@
+{
+  "_comment": "Single registry for new-lab.0trust.dev workbenches. Adding a workbench = one entry here (append at the end). Read by gcp/foundation (WIF allow-list, deployer SA) and edge-access (Access destinations, pages.dev gating). Legacy labs 1-9 still come from labs.auto.tfvars.json (generated from @c2pig/lab-contracts).",
+  "workbenches": [
+    {
+      "id": "agentic-ai",
+      "repo": "c2pig/0trust-agentic-ai-security",
+      "route_path": "/agentic-ai",
+      "pages_project": true
+    },
+    {
+      "id": "workforce-identity",
+      "repo": "c2pig/0trust-workforce-identity",
+      "route_path": "/workforce-identity",
+      "pages_project": false
+    },
+    {
+      "id": "devsecops-supply-chain",
+      "repo": "c2pig/0trust-devsecops-supply-chain",
+      "route_path": "/devsecops-supply-chain",
+      "pages_project": true,
+      "deployer_sa_slug": "devsecops-sc"
+    },
+    {
+      "id": "sase-data-secops",
+      "repo": "c2pig/0trust-sase-data-secops",
+      "route_path": "/sase-data-secops",
+      "pages_project": true
+    },
+    {
+      "id": "agent-federated-identity",
+      "repo": "c2pig/0trust-agent-federated-identity",
+      "route_path": "/agent-federated-identity",
+      "pages_project": true,
+      "deployer_sa_slug": "agent-fed-id"
+    }
+  ]
+}

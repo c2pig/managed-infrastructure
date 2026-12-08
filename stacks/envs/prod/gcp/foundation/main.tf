@@ -19,19 +19,19 @@ locals {
     "dlp.googleapis.com",
   ])
 
-  all_lab_repos = concat(var.github_lab_repos, var.github_new_lab_repos)
+  # Workbenches (new-lab.0trust.dev) come from the shared registry; legacy labs from labs.auto.tfvars.json.
+  workbenches   = jsondecode(file("${path.module}/../../workbenches.json")).workbenches
+  all_lab_repos = concat(var.github_lab_repos, [for w in local.workbenches : w.repo])
 
   lab_repo_slugs = {
     for repo in local.all_lab_repos :
     repo => trimprefix(trimprefix(split("/", repo)[1], "0trust-lab-"), "0trust-")
   }
 
-  # GCP service account IDs are limited to 30 chars; "sa-deploy-" + the full repo slug overflows for
-  # c2pig/0trust-devsecops-supply-chain (32) and c2pig/0trust-agent-federated-identity (34). Override ONLY the SA account_id; the slug itself still
-  # drives the tfstate prefix (labs/<slug>/) and WIF bindings.
+  # GCP service account IDs are limited to 30 chars, so long repo slugs set `deployer_sa_slug` in workbenches.json.
+  # It overrides ONLY the SA account_id; the slug itself still drives the tfstate prefix (labs/<slug>/) and WIF bindings.
   lab_deployer_sa_slug_overrides = {
-    "c2pig/0trust-devsecops-supply-chain"   = "devsecops-sc"
-    "c2pig/0trust-agent-federated-identity" = "agent-fed-id"
+    for w in local.workbenches : w.repo => w.deployer_sa_slug if try(w.deployer_sa_slug, null) != null
   }
 
   allowed_github_repos = concat(

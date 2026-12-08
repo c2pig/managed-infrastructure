@@ -100,42 +100,6 @@ variable "private_labs" {
   description = "Private labs generated from @c2pig/lab-contracts (labs.auto.tfvars.json), gated by internal allowlist policy."
 }
 
-variable "new_labs" {
-  type = list(object({
-    id         = string
-    repo       = string
-    route_path = string
-  }))
-  default = [
-    {
-      id         = "agentic-ai"
-      repo       = "c2pig/0trust-agentic-ai-security"
-      route_path = "/agentic-ai"
-    },
-    {
-      id         = "workforce-identity"
-      repo       = "c2pig/0trust-workforce-identity"
-      route_path = "/workforce-identity"
-    },
-    {
-      id         = "devsecops-supply-chain"
-      repo       = "c2pig/0trust-devsecops-supply-chain"
-      route_path = "/devsecops-supply-chain"
-    },
-    {
-      id         = "sase-data-secops"
-      repo       = "c2pig/0trust-sase-data-secops"
-      route_path = "/sase-data-secops"
-    },
-    {
-      id         = "agent-federated-identity"
-      repo       = "c2pig/0trust-agent-federated-identity"
-      route_path = "/agent-federated-identity"
-    }
-  ]
-  description = "Parallel workbenches served under new-lab.0trust.dev/*, gated by Okta temp-security-pass."
-}
-
 variable "internal_allowlist_emails" {
   type        = list(string)
   default     = []
