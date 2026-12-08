@@ -1,0 +1,6 @@
+# Changes to CI, infrastructure and workers require owner review.
+/.github/workflows/ @c2pig
+/.github/CODEOWNERS @c2pig
+/stacks/ @c2pig
+/modules/ @c2pig
+/workers/ @c2pig
