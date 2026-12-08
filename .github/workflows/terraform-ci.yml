@@ -1,113 +1,138 @@
 name: Terraform CI (Format, Validate, Lint & Security Scan)
 
+# Cost note: GitHub bills every job as at least one full minute, so the former
+# 18-job layout (fmt + 14-dir validate matrix + sync + tflint + trivy) cost ~18
+# minutes per run. Work is now grouped into 2 jobs (~2 billable minutes of
+# overhead), runs only when relevant files change, and supersedes stale runs.
+# The repo is now public (free Actions minutes); keep this layout in case it
+# ever returns to private.
+
 on:
   pull_request:
+    paths: &ci_paths
+      - "stacks/**"
+      - "modules/**"
+      - "scripts/**"
+      - ".terraform-version"
+      - ".trivyignore"
+      - ".tflint.hcl"
+      - "**/*.tf"
+      - "**/*.tfvars"
+      - "**/*.tfvars.json"
+      - ".github/workflows/terraform-ci.yml"
   push:
     branches:
       - main
+    paths: *ci_paths
 
 permissions:
   contents: read
 
+concurrency:
+  group: terraform-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  fmt:
-    name: Terraform Format Check
+  terraform:
+    name: Terraform fmt, validate & TFLint
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform-plugin-cache
+      TF_IN_AUTOMATION: "true"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
           terraform_version: "1.11.4"
+          terraform_wrapper: false
+
+      - uses: terraform-linters/setup-tflint@90f302c255ef959cbfb4bd10581afecdb7ece3e6 # v4.1.1
+        with:
+          tflint_version: latest
 
       - name: Check HCL formatting
+        id: fmt
         run: terraform fmt -check -recursive
 
-  validate:
-    name: Validate (${{ matrix.dir }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        dir:
-          - stacks/envs/prod/gcp/foundation
-          - stacks/envs/prod/edge-access
-          - stacks/envs/prod/workforce-ciam
-          - stacks/global/cloudflare/platform
-          - stacks/global/cloudflare/access
-          - stacks/global/entra/platform
-          - stacks/global/entra/applications
-          - stacks/global/auth0/platform
-          - stacks/global/okta/platform
-          - stacks/showcase/cross-cloud-agent-identity
-          - modules/cloud-run-lab
-          - modules/cloudflare-pages-lab
-          - modules/entra-external-ciam
-          - modules/aws-gcp-oidc-trust
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
-        with:
-          terraform_version: "1.11.4"
-
-      - name: Terraform init (backend disabled) & validate
-        working-directory: ${{ matrix.dir }}
+      - name: Terraform init (backend disabled) & validate all directories
+        id: validate
+        if: ${{ !cancelled() }}
         run: |
-          terraform init -backend=false -input=false
-          terraform validate
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          dirs=(
+            stacks/envs/prod/gcp/foundation
+            stacks/envs/prod/edge-access
+            stacks/envs/prod/workforce-ciam
+            stacks/global/cloudflare/platform
+            stacks/global/cloudflare/access
+            stacks/global/entra/platform
+            stacks/global/entra/applications
+            stacks/global/auth0/platform
+            stacks/global/okta/platform
+            stacks/showcase/cross-cloud-agent-identity
+            modules/cloud-run-lab
+            modules/cloudflare-pages-lab
+            modules/entra-external-ciam
+            modules/aws-gcp-oidc-trust
+          )
+          failed=()
+          for d in "${dirs[@]}"; do
+            echo "::group::validate $d"
+            if ! ( cd "$d" && terraform init -backend=false -input=false && terraform validate ); then
+              failed+=("$d")
+              echo "::error::terraform validate failed in $d"
+            fi
+            echo "::endgroup::"
+          done
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "::error::Validation failed in: ${failed[*]}"
+            exit 1
+          fi
 
-  labs-tfvars-sync:
-    name: Verify labs.auto.tfvars.json Sync (@c2pig/lab-contracts)
+      - name: Init TFLint
+        if: ${{ !cancelled() }}
+        run: tflint --init
+
+      - name: Run TFLint recursively
+        if: ${{ !cancelled() }}
+        run: tflint --recursive
+
+  security-and-sync:
+    name: Trivy IaC scan & labs tfvars sync
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout managed-infrastructure
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: managed-infrastructure
 
+      - name: Run Trivy config scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: managed-infrastructure
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: true
+          trivyignores: managed-infrastructure/.trivyignore
+
       - name: Checkout 0trust.dev (@c2pig/lab-contracts)
+        if: ${{ !cancelled() }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: c2pig/0trust.dev
           path: 0trust.dev
 
       - name: Setup Node.js 22
+        if: ${{ !cancelled() }}
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
       - name: Check labs.auto.tfvars.json parity
+        if: ${{ !cancelled() }}
         working-directory: managed-infrastructure
         run: node scripts/generate-labs-tfvars.mjs --hub-dir ../0trust.dev --check
-
-  tflint:
-    name: TFLint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - uses: terraform-linters/setup-tflint@90f302c255ef959cbfb4bd10581afecdb7ece3e6 # v4.1.1
-        with:
-          tflint_version: latest
-
-      - name: Init TFLint
-        run: tflint --init
-
-      - name: Run TFLint recursively
-        run: tflint --recursive
-
-  trivy:
-    name: Trivy IaC Security Scan
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - name: Run Trivy config scan
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: config
-          scan-ref: .
-          severity: CRITICAL,HIGH
-          exit-code: "1"
-          ignore-unfixed: true

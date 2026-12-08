@@ -2,6 +2,20 @@ name: Architecture Diagram Sync Check
 
 on:
   pull_request:
+    paths:
+      - "stacks/**"
+      - "modules/**"
+      - "environments/**"
+      - "infra/**"
+      - "terraform/**"
+      - "docs/ARCHITECTURE.md"
+      - "docs/diagrams/**"
+      - "README.md"
+      - ".github/workflows/diagram-check.yml"
+
+concurrency:
+  group: diagram-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
