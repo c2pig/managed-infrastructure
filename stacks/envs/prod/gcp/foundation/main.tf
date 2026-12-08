@@ -30,7 +30,7 @@ locals {
   # c2pig/0trust-devsecops-supply-chain (32) and c2pig/0trust-agent-federated-identity (34). Override ONLY the SA account_id; the slug itself still
   # drives the tfstate prefix (labs/<slug>/) and WIF bindings.
   lab_deployer_sa_slug_overrides = {
-    "c2pig/0trust-devsecops-supply-chain" = "devsecops-sc"
+    "c2pig/0trust-devsecops-supply-chain"   = "devsecops-sc"
     "c2pig/0trust-agent-federated-identity" = "agent-fed-id"
   }
 
