@@ -101,11 +101,12 @@ locals {
 
   # Cloudflare rejects an Access destination for a Pages project that does not exist yet
   # ("domain does not belong to zone"). Remove a repo from this list once its project is created.
-  repos_without_pages_project = ["c2pig/0trust-workforce-identity", "c2pig/0trust-agent-federated-identity"] # agent-federated-identity: remove (and add to repos_with_gated_deployment_hosts) once its Pages project exists
+  repos_without_pages_project = ["c2pig/0trust-workforce-identity"]
 
   # Every Pages deployment also gets its own <id>.<project>.pages.dev host, which the exact
   # project hostname does not cover. Repos listed here have those hosts gated too.
   repos_with_gated_deployment_hosts = [
+    "c2pig/0trust-agent-federated-identity",
     "c2pig/0trust-sase-data-secops",
     "c2pig/0trust-devsecops-supply-chain",
     "c2pig/0trust-agentic-ai-security",
