@@ -3,6 +3,9 @@ name: Architecture Diagram Sync Check
 on:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   diagram-sync-check:
     name: Verify Local Architecture Diagram Updated
@@ -18,8 +21,11 @@ jobs:
           fetch-depth: 0
 
       - name: Check if Terraform/infra changed without docs/ARCHITECTURE.md update
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          CHANGED_FILES=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}")
+          CHANGED_FILES=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
           CODE_CHANGED=$(echo "$CHANGED_FILES" | grep -E '^(stacks/|modules/|environments/|infra/|terraform/)' || true)
           DOC_UPDATED=$(echo "$CHANGED_FILES" | grep -E '^(docs/ARCHITECTURE\.md|docs/diagrams/.*\.svg|README\.md)$' || true)
 
