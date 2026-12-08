@@ -126,6 +126,11 @@ variable "new_labs" {
       id         = "sase-data-secops"
       repo       = "c2pig/0trust-sase-data-secops"
       route_path = "/sase-data-secops"
+    },
+    {
+      id         = "agent-federated-identity"
+      repo       = "c2pig/0trust-agent-federated-identity"
+      route_path = "/agent-federated-identity"
     }
   ]
   description = "Parallel workbenches served under new-lab.0trust.dev/*, gated by Okta temp-security-pass."

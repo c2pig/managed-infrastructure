@@ -119,6 +119,7 @@ variable "github_lab_repos" {
     "c2pig/0trust-workforce-identity",
     "c2pig/0trust-devsecops-supply-chain",
     "c2pig/0trust-sase-data-secops",
+    "c2pig/0trust-agent-federated-identity",
   ]
   description = "Explicit list of c2pig/0trust-lab-* (and 0trust-agentic-ai-security) repositories permitted to impersonate their dedicated per-lab deployer SA via WIF OIDC."
 
@@ -135,6 +136,7 @@ variable "github_new_lab_repos" {
     "c2pig/0trust-workforce-identity",
     "c2pig/0trust-devsecops-supply-chain",
     "c2pig/0trust-sase-data-secops",
+    "c2pig/0trust-agent-federated-identity",
   ]
   description = "Parallel workbench repositories (e.g., new-lab.0trust.dev/*) permitted to impersonate their dedicated per-lab deployer SA via WIF OIDC."
 }
