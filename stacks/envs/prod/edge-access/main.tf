@@ -180,8 +180,12 @@ resource "cloudflare_zero_trust_access_application" "lab1_workforce_journey" {
       precedence = 1
     },
     {
-      id         = cloudflare_zero_trust_access_policy.deny_others.id
+      id         = cloudflare_zero_trust_access_policy.allow_e2e_service_token.id
       precedence = 2
+    },
+    {
+      id         = cloudflare_zero_trust_access_policy.deny_others.id
+      precedence = 3
     }
   ]
 }
@@ -247,6 +251,29 @@ resource "cloudflare_zero_trust_access_application" "pages_origins" {
     {
       id         = cloudflare_zero_trust_access_policy.deny_others.id
       precedence = 2
+    }
+  ]
+}
+
+# Automated end-to-end tests (Playwright / smoke scripts) authenticate to the lab Access app
+# with this token instead of an interactive login. Distinct from the router's Pages-origin token
+# so it can be rotated or revoked on its own. Secret is exposed only as a sensitive output.
+resource "cloudflare_zero_trust_access_service_token" "e2e_tests" {
+  account_id = var.account_id
+  name       = "0trust.dev E2E Tests Service Token"
+  duration   = "8760h"
+}
+
+resource "cloudflare_zero_trust_access_policy" "allow_e2e_service_token" {
+  account_id = var.account_id
+  name       = "Allow E2E Tests Service Token"
+  decision   = "non_identity"
+
+  include = [
+    {
+      service_token = {
+        token_id = cloudflare_zero_trust_access_service_token.e2e_tests.id
+      }
     }
   ]
 }
