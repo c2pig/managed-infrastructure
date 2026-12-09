@@ -17,7 +17,6 @@ variable "app_display_name" {
 variable "redirect_uris" {
   type = list(string)
   default = [
-    "https://lab.0trust.dev/api/workforce-journey/entra/callback",
     "https://old-lab.0trust.dev/api/workforce-journey/entra/callback",
     "https://0trust.dev/api/workforce-journey/entra/callback"
   ]

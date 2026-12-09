@@ -182,7 +182,7 @@ resource "okta_app_group_assignment" "campus_labs_temp_pass" {
 
 resource "okta_app_bookmark" "consultant_workbench_hub" {
   label                 = "0trust.dev — Security Consultant Hub"
-  url                   = "https://new-lab.0trust.dev/"
+  url                   = "https://lab.0trust.dev/"
   authentication_policy = okta_app_signon_policy.security_pass.id
 }
 

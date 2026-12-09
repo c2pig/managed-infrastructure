@@ -71,15 +71,14 @@ resource "cloudflare_zero_trust_access_policy" "deny_others" {
 }
 
 locals {
-  # Workbenches (new-lab.0trust.dev) come from the shared registry; legacy labs from labs.auto.tfvars.json.
-  workbenches = jsondecode(file("${path.module}/../workbenches.json")).workbenches
-  new_labs    = [for w in local.workbenches : { id = w.id, repo = w.repo, route_path = w.route_path }]
+  # Workbenches (lab.0trust.dev) come from the shared registry; legacy labs from labs.auto.tfvars.json.
+  workbenches    = jsondecode(file("${path.module}/../workbenches.json")).workbenches
+  workbench_labs = [for w in local.workbenches : { id = w.id, repo = w.repo, route_path = w.route_path }]
 
   # Hosts that serve the nine legacy labs. One list drives every legacy destination below.
-  # lab. stays in the list until the cleanup step so its legacy paths remain gated during the swap.
-  legacy_lab_hosts = ["lab.0trust.dev", "old-lab.0trust.dev"]
+  legacy_lab_hosts = ["old-lab.0trust.dev"]
 
-  # Host that is about to serve the workbenches. Its hub page stays public; only workbench paths and /api/* are gated.
+  # Host that serves the workbenches. Its hub page stays public; only workbench paths and /api/* are gated.
   workbench_host = "lab.0trust.dev"
 
   public_lab_destinations = concat(
@@ -98,16 +97,15 @@ locals {
       }
     ],
     [
-      for lab in local.new_labs : {
+      for lab in local.workbench_labs : {
         type = "public"
         uri  = "${local.workbench_host}${lab.route_path}*"
       }
     ],
-    # ${local.workbench_host}/api/* is already covered by the legacy host list above.
-    length(local.new_labs) > 0 ? [
+    length(local.workbench_labs) > 0 ? [
       {
         type = "public"
-        uri  = "new-lab.0trust.dev/*"
+        uri  = "${local.workbench_host}/api/*"
       }
     ] : []
   )
@@ -135,7 +133,7 @@ locals {
 
   all_lab_pages_destinations = concat(
     [
-      for lab in concat(var.public_labs, var.private_labs, local.new_labs) : {
+      for lab in concat(var.public_labs, var.private_labs, local.workbench_labs) : {
         type = "public"
         uri  = "${trimprefix(lab.repo, "c2pig/")}.pages.dev"
       } if !contains(local.repos_without_pages_project, lab.repo)

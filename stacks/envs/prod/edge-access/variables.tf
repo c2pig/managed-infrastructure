@@ -18,7 +18,7 @@ variable "okta_group_name" {
 
 variable "app_domain" {
   type        = string
-  default     = "lab.0trust.dev/workforce-journey*"
+  default     = "old-lab.0trust.dev/workforce-journey*"
   description = "Protected Cloudflare Access self-hosted application destination (Lab 1 only)."
 }
 
