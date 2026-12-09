@@ -1,5 +1,5 @@
 {
-  "_comment": "Single registry for new-lab.0trust.dev workbenches. Adding a workbench = one entry here (append at the end). Read by gcp/foundation (WIF allow-list, deployer SA) and edge-access (Access destinations, pages.dev gating). Legacy labs 1-9 still come from labs.auto.tfvars.json (generated from @c2pig/lab-contracts).",
+  "_comment": "Single registry for lab.0trust.dev workbenches. Adding a workbench = one entry here (append at the end). Read by gcp/foundation (WIF allow-list, deployer SA) and edge-access (Access destinations, pages.dev gating). Legacy labs 1-9 still come from labs.auto.tfvars.json (generated from @c2pig/lab-contracts).",
   "workbenches": [
     {
       "id": "agentic-ai",

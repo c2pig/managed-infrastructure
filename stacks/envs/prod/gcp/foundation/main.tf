@@ -19,7 +19,7 @@ locals {
     "dlp.googleapis.com",
   ])
 
-  # Workbenches (new-lab.0trust.dev) come from the shared registry; legacy labs from labs.auto.tfvars.json.
+  # Workbenches (lab.0trust.dev) come from the shared registry; legacy labs from labs.auto.tfvars.json.
   workbenches   = jsondecode(file("${path.module}/../../workbenches.json")).workbenches
   all_lab_repos = concat(var.github_lab_repos, [for w in local.workbenches : w.repo])
 
