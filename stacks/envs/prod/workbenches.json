@@ -11,7 +11,7 @@
       "id": "workforce-identity",
       "repo": "c2pig/0trust-workforce-identity",
       "route_path": "/workforce-identity",
-      "pages_project": false
+      "pages_project": true
     },
     {
       "id": "devsecops-supply-chain",
