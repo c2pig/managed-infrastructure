@@ -62,3 +62,13 @@ output "secret_ids" {
   value       = [for s in google_secret_manager_secret.shells : s.secret_id]
   description = "Provisioned Secret Manager secret shell IDs."
 }
+
+output "telemetry_dataset" {
+  value       = "${local.project_id}:${google_bigquery_dataset.telemetry.dataset_id}"
+  description = "BigQuery dataset with decision events and audit logs."
+}
+
+output "billing_export_dataset" {
+  value       = "${local.project_id}:${google_bigquery_dataset.billing_export.dataset_id}"
+  description = "Pick this dataset when enabling Cloud Billing standard usage cost export in the console."
+}
