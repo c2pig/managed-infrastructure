@@ -75,17 +75,22 @@ locals {
   workbenches = jsondecode(file("${path.module}/../workbenches.json")).workbenches
   new_labs    = [for w in local.workbenches : { id = w.id, repo = w.repo, route_path = w.route_path }]
 
+  # Hosts that serve the nine legacy labs. One list drives every legacy destination below.
+  legacy_lab_hosts = ["lab.0trust.dev", "old-lab.0trust.dev"]
+
   public_lab_destinations = concat(
+    flatten([
+      for host in local.legacy_lab_hosts : [
+        for lab in var.public_labs : {
+          type = "public"
+          uri  = "${host}${lab.route_path}*"
+        }
+      ]
+    ]),
     [
-      for lab in var.public_labs : {
+      for host in local.legacy_lab_hosts : {
         type = "public"
-        uri  = "lab.0trust.dev${lab.route_path}*"
-      }
-    ],
-    [
-      {
-        type = "public"
-        uri  = "lab.0trust.dev/api/*"
+        uri  = "${host}/api/*"
       }
     ],
     length(local.new_labs) > 0 ? [
@@ -96,12 +101,14 @@ locals {
     ] : []
   )
 
-  private_lab_destinations = [
-    for lab in var.private_labs : {
-      type = "public"
-      uri  = "lab.0trust.dev${lab.route_path}*"
-    }
-  ]
+  private_lab_destinations = flatten([
+    for host in local.legacy_lab_hosts : [
+      for lab in var.private_labs : {
+        type = "public"
+        uri  = "${host}${lab.route_path}*"
+      }
+    ]
+  ])
 
   # Cloudflare rejects an Access destination for a Pages project that does not exist yet
   # ("domain does not belong to zone"). Set "pages_project": true in workbenches.json once it exists.

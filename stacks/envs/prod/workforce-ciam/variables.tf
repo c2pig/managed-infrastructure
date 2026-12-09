@@ -18,6 +18,7 @@ variable "redirect_uris" {
   type = list(string)
   default = [
     "https://lab.0trust.dev/api/workforce-journey/entra/callback",
+    "https://old-lab.0trust.dev/api/workforce-journey/entra/callback",
     "https://0trust.dev/api/workforce-journey/entra/callback"
   ]
   description = "OIDC Authorization Code + PKCE callback URIs."

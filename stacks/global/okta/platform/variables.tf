@@ -30,7 +30,7 @@ variable "cloudflare_access_callback_uri" {
 
 variable "lab1_url" {
   type        = string
-  default     = "https://lab.0trust.dev/workforce-journey"
+  default     = "https://old-lab.0trust.dev/workforce-journey"
   description = "Lab 1 URL for the optional Okta bookmark tile."
 }
 
