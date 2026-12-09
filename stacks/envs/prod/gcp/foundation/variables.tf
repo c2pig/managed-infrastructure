@@ -190,3 +190,21 @@ variable "lab1_jwt_secret_version" {
     error_message = "lab1_jwt_secret_version must be >= 0."
   }
 }
+
+variable "telemetry_dataset_location" {
+  type        = string
+  default     = "US"
+  description = "BigQuery location of the telemetry and billing_export datasets (J09 phase 4). Billing export must be enabled by hand in the console into billing_export, in this same location."
+}
+
+variable "telemetry_retention_days" {
+  type        = number
+  default     = 400
+  description = "Default table expiry in the telemetry dataset (about 13 months, year over year FinOps). Caps storage cost."
+}
+
+variable "enable_data_access_logs" {
+  type        = bool
+  default     = false
+  description = "Turn on Data Access audit logs for Cloud KMS and Secret Manager (who signed, who read a secret). Billable log ingestion above the free allocation, so it is off until approved."
+}

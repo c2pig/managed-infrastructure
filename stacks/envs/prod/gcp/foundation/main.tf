@@ -17,6 +17,7 @@ locals {
     "aiplatform.googleapis.com",
     "cloudkms.googleapis.com",
     "dlp.googleapis.com",
+    "bigquery.googleapis.com",
   ])
 
   # Workbenches (new-lab.0trust.dev) come from the shared registry; legacy labs from labs.auto.tfvars.json.
