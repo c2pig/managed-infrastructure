@@ -76,7 +76,11 @@ locals {
   new_labs    = [for w in local.workbenches : { id = w.id, repo = w.repo, route_path = w.route_path }]
 
   # Hosts that serve the nine legacy labs. One list drives every legacy destination below.
+  # lab. stays in the list until the cleanup step so its legacy paths remain gated during the swap.
   legacy_lab_hosts = ["lab.0trust.dev", "old-lab.0trust.dev"]
+
+  # Host that is about to serve the workbenches. Its hub page stays public; only workbench paths and /api/* are gated.
+  workbench_host = "lab.0trust.dev"
 
   public_lab_destinations = concat(
     flatten([
@@ -93,6 +97,13 @@ locals {
         uri  = "${host}/api/*"
       }
     ],
+    [
+      for lab in local.new_labs : {
+        type = "public"
+        uri  = "${local.workbench_host}${lab.route_path}*"
+      }
+    ],
+    # ${local.workbench_host}/api/* is already covered by the legacy host list above.
     length(local.new_labs) > 0 ? [
       {
         type = "public"
@@ -213,7 +224,7 @@ resource "cloudflare_zero_trust_access_application" "private_labs" {
   account_id                = var.account_id
   name                      = "0trust.dev Private Labs — Internal Allowlist"
   type                      = "self_hosted"
-  domain                    = "lab.0trust.dev${var.private_labs[0].route_path}*"
+  domain                    = "${local.legacy_lab_hosts[0]}${var.private_labs[0].route_path}*"
   destinations              = local.private_lab_destinations
   session_duration          = var.session_duration
   allowed_idps              = [cloudflare_zero_trust_access_identity_provider.okta.id]
