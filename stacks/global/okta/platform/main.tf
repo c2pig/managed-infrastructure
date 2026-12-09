@@ -132,35 +132,35 @@ locals {
   campus_lab_bookmarks = {
     agentic_transaction = {
       label = "0trust.dev Lab 2 — Agentic Transaction"
-      url   = "https://lab.0trust.dev/agentic-transaction"
+      url   = "https://old-lab.0trust.dev/agentic-transaction"
     }
     secops_resilience = {
       label = "0trust.dev Lab 3 — SecOps AI Resilience"
-      url   = "https://lab.0trust.dev/secops-resilience"
+      url   = "https://old-lab.0trust.dev/secops-resilience"
     }
     devsecops_gatekeeper = {
       label = "0trust.dev Lab 4 — DevSecOps Gatekeeper"
-      url   = "https://lab.0trust.dev/devsecops-gatekeeper"
+      url   = "https://old-lab.0trust.dev/devsecops-gatekeeper"
     }
     sase_tunnel = {
       label = "0trust.dev Lab 5 — SASE & Zero-Trust Tunnel"
-      url   = "https://lab.0trust.dev/sase-tunnel"
+      url   = "https://old-lab.0trust.dev/sase-tunnel"
     }
     secops_soar = {
       label = "0trust.dev Lab 6 — SecOps SOAR & Containment"
-      url   = "https://lab.0trust.dev/secops-soar"
+      url   = "https://old-lab.0trust.dev/secops-soar"
     }
     data_byok = {
       label = "0trust.dev Lab 7 — Data Masking & BYOK"
-      url   = "https://lab.0trust.dev/data-byok"
+      url   = "https://old-lab.0trust.dev/data-byok"
     }
     grc_compliance = {
       label = "0trust.dev Lab 8 — GRC Compliance"
-      url   = "https://lab.0trust.dev/grc-compliance"
+      url   = "https://old-lab.0trust.dev/grc-compliance"
     }
     resilience_tabletop = {
       label = "0trust.dev Lab 9 — Resilience Tabletop"
-      url   = "https://lab.0trust.dev/resilience-tabletop"
+      url   = "https://old-lab.0trust.dev/resilience-tabletop"
     }
   }
 }
