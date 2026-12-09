@@ -72,8 +72,8 @@ resource "cloudflare_zero_trust_access_policy" "deny_others" {
 
 locals {
   # Workbenches (lab.0trust.dev) come from the shared registry; legacy labs from labs.auto.tfvars.json.
-  workbenches = jsondecode(file("${path.module}/../workbenches.json")).workbenches
-  workbench_labs    = [for w in local.workbenches : { id = w.id, repo = w.repo, route_path = w.route_path }]
+  workbenches    = jsondecode(file("${path.module}/../workbenches.json")).workbenches
+  workbench_labs = [for w in local.workbenches : { id = w.id, repo = w.repo, route_path = w.route_path }]
 
   # Hosts that serve the nine legacy labs. One list drives every legacy destination below.
   legacy_lab_hosts = ["old-lab.0trust.dev"]
