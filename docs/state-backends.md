@@ -141,3 +141,7 @@ git status
 > **Wave 6 State Migration Status (Completed 2026-12-06)**:
 > - `platform/campus-access/default.tfstate` → `platform/edge-access/default.tfstate` (migrated, `terraform plan` = `No changes`, legacy object deleted, backup stored in `platform/_backups/`).
 > - `platform/entra-external-lab1/default.tfstate` → `platform/workforce-ciam/default.tfstate` (migrated with `moved {}` blocks, `terraform plan` = `No changes`, legacy object deleted, backup stored in `platform/_backups/`).
+
+## Why `gcp/foundation` is not in the CI workflow
+
+`sa-tf-managed-infra` is intentionally limited to the `platform/` state prefix of `0trust-dev-tfstate`. It holds no project-level roles, so it cannot read `google_project`, IAM, WIF or billing resources, and a CI plan of `gcp/foundation` fails with `the user does not have permission to access Project "zerotrust-dev-c2pig"`. Granting it that access would let a CI token manage IAM and the WIF trust boundary, so the foundation stack is plan/applied from a trusted workstation (`terraform plan`/`apply` with the owner's gcloud credentials) and is not offered in `terraform.yml`. `terraform-ci.yml` still runs fmt/validate/lint/scan on it.
