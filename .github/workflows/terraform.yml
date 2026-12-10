@@ -12,14 +12,13 @@ on:
           - plan
           - apply
       stack:
-        description: 'Target GCS-backed stack'
+        description: 'Target GCS-backed stack (gcp/foundation is bootstrap-only: plan/apply it from a trusted workstation)'
         required: true
         type: choice
         default: 'stacks/envs/prod/edge-access'
         options:
           - stacks/envs/prod/edge-access
           - stacks/envs/prod/workforce-ciam
-          - stacks/envs/prod/gcp/foundation
           - stacks/global/cloudflare/platform
           - stacks/global/cloudflare/access
           - stacks/global/entra/platform
