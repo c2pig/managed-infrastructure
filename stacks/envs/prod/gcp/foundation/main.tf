@@ -437,6 +437,8 @@ resource "google_storage_bucket_iam_member" "infra_tf_deployer_tfstate_object_ad
   }
 }
 
+# Bucket-level list only (GCS list cannot be prefix-conditioned); object read/write stays strictly
+# scoped to the platform/ prefix above. Splitting SAs per stack was considered and rejected (single owner).
 resource "google_storage_bucket_iam_member" "infra_tf_deployer_tfstate_bucket_reader" {
   bucket = google_storage_bucket.tfstate.name
   role   = "roles/storage.legacyBucketReader"
