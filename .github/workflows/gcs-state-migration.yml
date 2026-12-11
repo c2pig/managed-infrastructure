@@ -46,17 +46,14 @@ jobs:
       - name: Backup campus-access & entra-external-lab1 states and copy campus-access -> edge-access
         if: inputs.mode == 'backup-and-copy-edge-access'
         run: |
-          mkdir -p /tmp/tfstate-backups
           TS=$(date -u +%Y%m%dT%H%M%SZ)
-
-          # 1. Pull backups locally (never printed to logs) and store immutable-versioned copy in platform/_backups/
+          # 1. Store immutable-versioned backup copy in platform/_backups/
           for pair in \
             "campus-access:platform/campus-access/default.tfstate" \
             "entra-external-lab1:platform/entra-external-lab1/default.tfstate"; do
             name="${pair%%:*}"
             src="gs://0trust-dev-tfstate/${pair#*:}"
             if gcloud storage ls "$src" >/dev/null 2>&1; then
-              gcloud storage cp "$src" "/tmp/tfstate-backups/${name}-backup.tfstate"
               gcloud storage cp "$src" "gs://0trust-dev-tfstate/platform/_backups/${name}-${TS}.tfstate"
               echo "Backed up $src -> platform/_backups/${name}-${TS}.tfstate"
             else
@@ -75,14 +72,6 @@ jobs:
           fi
 
           gcloud storage ls -l -a gs://0trust-dev-tfstate/platform/ --recursive
-
-      - name: Upload private backup artifact (1-day retention)
-        if: inputs.mode == 'backup-and-copy-edge-access'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: wave6-tfstate-backups
-          path: /tmp/tfstate-backups/*.tfstate
-          retention-days: 1
 
       - name: Delete legacy platform/campus-access state object (after edge-access zero-diff verification)
         if: inputs.mode == 'delete-legacy-campus-access'
