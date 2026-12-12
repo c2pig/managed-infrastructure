@@ -13,11 +13,11 @@ const SIGNIN = '{service_name=~"0trust-signin-poller|0trust-collector"} |= "even
 
 /** One map per workbench. service = service.name in Tempo (see workbenchDashboards.mjs). */
 const WB_MAPS = [
-  { n: 1, title: 'Sales Operations', service: 'zerotrust-lab-agentic-ai|zerotrust-mcp-gateway' },
+  { n: 1, title: 'Sales Operations', service: 'zerotrust-lab-agentic-ai.*|zerotrust-mcp-gateway.*' },
   { n: 2, title: 'IT and Identity', service: 'zerotrust-lab-workforce-identity' },
   { n: 3, title: 'Engineering', service: 'zerotrust-lab-devsecops' },
   { n: 4, title: 'Security Operations', service: 'zerotrust-lab-sase-data-secops' },
-  { n: 5, title: 'Finance', service: 'zerotrust-lab-agent-p2p' }
+  { n: 5, title: 'Finance', service: 'zerotrust-lab-agent-p2p.*' }
 ];
 
 let id = 1;
@@ -66,7 +66,7 @@ export function buildTopologyDashboard() {
       fieldConfig: { defaults: { noValue: 'waiting for traffic' }, overrides: [] }
     },
     ...WB_MAPS.map((w, i) => ({
-      id: id++, type: 'nodeGraph', title: `WB${w.n} ${w.title}: calls out of this lab`,
+      id: id++, type: 'nodeGraph', title: `WB${w.n} ${w.title}: this lab, its modules and what they call`,
       description: 'This workbench service and the dependencies it calls (KMS, DLP, Vertex AI and so on). The router to lab edge is on the overview map above. Empty until the lab has made traced calls.',
       gridPos: gp((i % 2) * 12, 30 + Math.floor(i / 2) * 9, 12, 9), datasource: TEMPO,
       targets: [{ refId: 'A', datasource: TEMPO, queryType: 'serviceMap', serviceMapQuery: `{client=~"${w.service}"}` }],
