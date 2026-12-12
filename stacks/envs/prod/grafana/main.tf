@@ -17,8 +17,7 @@ resource "grafana_folder" "this" {
 
 # Private folder: empty permission set removes default Viewer/Editor access (admins only).
 resource "grafana_folder_permission" "private" {
-  folder_uid  = grafana_folder.this["private"].uid
-  permissions = []
+  folder_uid = grafana_folder.this["private"].uid
 }
 
 resource "grafana_dashboard" "this" {
