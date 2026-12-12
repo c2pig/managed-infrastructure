@@ -17,7 +17,7 @@ flowchart TB
         S_GCP["gcp/foundation<br/>(Project zerotrust-dev-c2pig, $10/mo Budget, GCS tfstate,<br/>Firestore Native + TTL, Artifact Registry, Secret Shells,<br/>Locked-Down GitHub WIF OIDC + Per-Lab SAs + labs.auto.tfvars.json)"]
         S_EDGE["edge-access<br/>(CF Access Okta OIDC IdP + 12h Public/Private Lab Gates)"]
         S_CIAM["workforce-ciam<br/>(Wraps modules/entra-external-ciam + moved blocks)"]
-        S_COLL["gcp/telemetry-collector<br/>(Cloud Run collector + Scheduler 15 min + Pub/Sub + DLQ,<br/>read-only sign-in, billing and ServiceNow pulls to Grafana OTLP)"]
+        S_COLL["gcp/telemetry-collector<br/>(Cloud Run collector + Scheduler 15 min + Pub/Sub + DLQ,<br/>read-only sign-in, billing and ServiceNow pulls to Grafana OTLP;<br/>Cloudflare account id is a plain env var, not a secret)"]
     end
 
     subgraph ShowcaseStacks ["Showcase Stacks (stacks/showcase)"]

@@ -5,7 +5,7 @@ Cloud Scheduler calls the collector's `/collect` every 15 minutes. The collector
 Code: `c2pig/0trust.dev` `services/collector`.
 
 ## Before the first apply
-These secrets must exist with a version in Secret Manager: `okta-api-token`, `cloudflare-api-token`, `cloudflare-account-id`, `entra-signin-reader-secret`, `servicenow-reader-credentials`, `grafana-otlp-auth-header`, `telemetry-pseudonym-salt`. Create new ones with `gcloud secrets create` and add the value from stdin, never on a command line. Required variables: `entra_tenant_id`, `entra_client_id` (neither is a secret).
+These secrets must exist with a version in Secret Manager: `okta-api-token`, `cloudflare-api-token`, `entra-signin-reader-secret`, `servicenow-reader-credentials`, `grafana-otlp-auth-header`, `telemetry-pseudonym-salt`. Create new ones with `gcloud secrets create` and add the value from stdin, never on a command line. Required variables: `entra_tenant_id`, `entra_client_id`, `cloudflare_account_id` (none is a secret).
 
 ## Deploy an image
 Terraform ignores the image after creation. Build and deploy with:

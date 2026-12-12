@@ -45,6 +45,11 @@ variable "entra_client_id" {
   description = "Client id of the read-only 0trust-signin-reader app (not a secret)."
 }
 
+variable "cloudflare_account_id" {
+  type        = string
+  description = "Cloudflare account id (an identifier, not a secret). Passed as a plain env var, no Secret Manager shell."
+}
+
 variable "max_delivery_attempts" {
   type    = number
   default = 5

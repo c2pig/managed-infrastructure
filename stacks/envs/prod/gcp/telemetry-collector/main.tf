@@ -9,7 +9,6 @@ locals {
   secret_env = {
     OKTA_API_TOKEN                = "okta-api-token"
     CF_ACCESS_AUDIT_TOKEN         = "cloudflare-api-token"
-    CF_ACCOUNT_ID                 = "cloudflare-account-id"
     ENTRA_CLIENT_SECRET           = "entra-signin-reader-secret"
     SERVICENOW_READER_CREDENTIALS = "servicenow-reader-credentials"
     OTLP_AUTH_HEADER              = "grafana-otlp-auth-header"
@@ -151,6 +150,10 @@ resource "google_cloud_run_v2_service" "collector" {
       env {
         name  = "ENTRA_CLIENT_ID"
         value = var.entra_client_id
+      }
+      env {
+        name  = "CF_ACCOUNT_ID"
+        value = var.cloudflare_account_id
       }
 
       dynamic "env" {
