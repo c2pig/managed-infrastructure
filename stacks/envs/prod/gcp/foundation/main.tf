@@ -235,6 +235,17 @@ resource "google_artifact_registry_repository" "labs" {
   ]
 }
 
+locals {
+  # Lab-exclusive secret shells and the lab slug that owns them (everything else defaults to owner=platform).
+  secret_owners = {
+    "lab1-jwt-secret"              = "workforce-journey"
+    "lab1-pam-api-token"           = "workforce-journey"
+    "lab1-entra-ext-client-secret" = "workforce-journey"
+    "lab2-sn-agent-callback-token" = "agentic-transaction"
+    "lab3-github-token"            = "secops-resilience"
+  }
+}
+
 # 4. Secret Manager shells (NO secret values in Terraform state; versions populated out-of-band)
 resource "google_secret_manager_secret" "shells" {
   for_each = toset(var.secret_ids)
@@ -246,9 +257,13 @@ resource "google_secret_manager_secret" "shells" {
     auto {}
   }
 
+  # owner/scope drive scripts/audit-secrets.sh (orphan and rotation checks). Lab-owned secrets name their lab;
+  # everything else is a shared platform secret. Add rotate-by=YYYY-MM-DD with a manual label when a rotation is due.
   labels = {
     managed-by  = "terraform"
     environment = "production"
+    owner       = lookup(local.secret_owners, each.value, "platform")
+    scope       = contains(keys(local.secret_owners), each.value) ? "lab" : "shared"
   }
 
   depends_on = [
