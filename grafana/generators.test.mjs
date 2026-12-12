@@ -21,6 +21,7 @@ test('topology dashboard has the service map, operations table and no overlappin
   const d = buildTopologyDashboard();
   assert.ok(d.panels.some((p) => p.type === 'nodeGraph'));
   assert.ok(d.panels.some((p) => p.type === 'table' && /Operations/.test(p.title)));
+  assert.equal(d.panels.filter((p) => p.type === 'nodeGraph').length, 6, 'overview plus one map per workbench');
   const g = d.panels.map((p) => p.gridPos);
   for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
     const a = g[i], b = g[j];

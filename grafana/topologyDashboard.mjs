@@ -11,10 +11,19 @@ const TEMPO = { type: 'tempo', uid: 'grafanacloud-traces' };
 const PROM = { type: 'prometheus', uid: 'grafanacloud-prom' };
 const SIGNIN = '{service_name=~"0trust-signin-poller|0trust-collector"} |= "event_id" | json';
 
+/** One map per workbench. service = service.name in Tempo (see workbenchDashboards.mjs). */
+const WB_MAPS = [
+  { n: 1, title: 'Sales Operations', service: 'zerotrust-lab-agentic-ai|zerotrust-mcp-gateway' },
+  { n: 2, title: 'IT and Identity', service: 'zerotrust-lab-workforce-identity' },
+  { n: 3, title: 'Engineering', service: 'zerotrust-lab-devsecops' },
+  { n: 4, title: 'Security Operations', service: 'zerotrust-lab-sase-data-secops' },
+  { n: 5, title: 'Finance', service: 'zerotrust-lab-agent-p2p' }
+];
+
 let id = 1;
 const gp = (x, y, w, h) => ({ x, y, w, h });
 const stat = (title, expr, x, description, noValue = 'waiting') => ({
-  id: id++, type: 'stat', title, description, gridPos: gp(x, 30, 6, 4), datasource: LOKI,
+  id: id++, type: 'stat', title, description, gridPos: gp(x, 57, 6, 4), datasource: LOKI,
   targets: [{ refId: 'A', datasource: LOKI, expr, queryType: 'instant' }],
   options: { reduceOptions: { calcs: ['lastNotNull'] }, colorMode: 'background' },
   fieldConfig: { defaults: { unit: 'short', noValue, thresholds: { mode: 'absolute', steps: [{ color: 'green', value: null }] } }, overrides: [] }
@@ -56,6 +65,13 @@ export function buildTopologyDashboard() {
       ],
       fieldConfig: { defaults: { noValue: 'waiting for traffic' }, overrides: [] }
     },
+    ...WB_MAPS.map((w, i) => ({
+      id: id++, type: 'nodeGraph', title: `WB${w.n} ${w.title}: calls out of this lab`,
+      description: 'This workbench service and the dependencies it calls (KMS, DLP, Vertex AI and so on). The router to lab edge is on the overview map above. Empty until the lab has made traced calls.',
+      gridPos: gp((i % 2) * 12, 30 + Math.floor(i / 2) * 9, 12, 9), datasource: TEMPO,
+      targets: [{ refId: 'A', datasource: TEMPO, queryType: 'serviceMap', serviceMapQuery: `{client=~"${w.service}"}` }],
+      options: { nodes: { mainStatUnit: 'none', secondaryStatUnit: 'none' }, edges: { mainStatUnit: 'none' } }
+    })),
     stat('Cloudflare Access sign-ins', `sum(count_over_time(${SIGNIN} | source="cloudflare_access" [$__range]))`, 0, 'Sign-ins at the edge. Collector data, not a traced call. Empty when nobody signed in.'),
     stat('Okta sign-ins', `sum(count_over_time(${SIGNIN} | source="okta" [$__range]))`, 6, 'Identity provider logins seen by the collector.'),
     stat('Entra sign-ins', `sum(count_over_time(${SIGNIN} | source="entra" [$__range]))`, 12, 'Entra ID sign-ins seen by the collector.'),
