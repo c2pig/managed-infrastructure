@@ -5,7 +5,8 @@
   "gateway": {
     "name": "agent-egress-gw",
     "extension": "agent-egress-ext",
-    "policy": "agent-egress-pol"
+    "policy": "agent-egress-pol",
+    "mode": "enforce"
   },
   "workbenches": [
     {
