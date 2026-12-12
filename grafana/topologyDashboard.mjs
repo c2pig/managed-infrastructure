@@ -26,6 +26,9 @@ const wbSelector = (w) => {
   return `client=~"0trust-lab-router|${w.service}",server!~"${others}"`;
 };
 
+/** Dependencies a lab can call (see TRACE_PEERS in lab-runtime). */
+const PEERS = 'kms|dlp|secretmanager|gcs|servicenow|tines|vertex-ai|ai-gateway|mcp-gateway|mcp-erp';
+
 let id = 1;
 const gp = (x, y, w, h) => ({ x, y, w, h });
 const stat = (title, expr, x, description, noValue = 'waiting') => ({
@@ -42,7 +45,7 @@ export function buildTopologyDashboard() {
       id: id++, type: 'nodeGraph', title: 'Service map (use the Workbench selector above to focus on one)',
       description: 'Nodes show request rate, errors and latency; edges are caller to callee. Dependencies appear as separate nodes once labs call them through tracedFetch. Empty until the router client span is deployed.',
       gridPos: gp(0, 0, 24, 14), datasource: TEMPO,
-      targets: [{ refId: 'A', datasource: TEMPO, queryType: 'serviceMap', serviceMapQuery: '{${workbench:raw}}' }],
+      targets: [{ refId: 'A', datasource: TEMPO, queryType: 'serviceMap', serviceMapQuery: '{client=~"0trust-lab-router|${workbench:raw}",server=~"${workbench:raw}|' + PEERS + '"}' }],
       options: { nodes: { mainStatUnit: 'none', secondaryStatUnit: 'none' }, edges: { mainStatUnit: 'none' } }
     },
     {
@@ -90,9 +93,9 @@ export function buildTopologyDashboard() {
     panels, links: [{ title: 'Workbench dashboards', type: 'dashboards', tags: ['workbench'], asDropdown: false, includeVars: false, keepTime: true }],
     templating: { list: [{
       name: 'workbench', label: 'Workbench', type: 'custom', multi: false, includeAll: false,
-      query: ['All workbenches : client=~".*"', ...WB_MAPS.map((w) => `WB${w.n} ${w.title} : ${wbSelector(w)}`)].join(', '),
-      current: { text: 'All workbenches', value: 'client=~".*"', selected: true },
-      options: [{ text: 'All workbenches', value: 'client=~".*"', selected: true }, ...WB_MAPS.map((w) => ({ text: `WB${w.n} ${w.title}`, value: wbSelector(w), selected: false }))]
+      query: ['All workbenches : .*', ...WB_MAPS.map((w) => `WB${w.n} ${w.title} : ${w.service}`)].join(', '),
+      current: { text: 'All workbenches', value: '.*', selected: true },
+      options: [{ text: 'All workbenches', value: '.*', selected: true }, ...WB_MAPS.map((w) => ({ text: `WB${w.n} ${w.title}`, value: w.service, selected: false }))]
     }] }, annotations: { list: [] }
   };
 }

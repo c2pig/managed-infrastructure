@@ -20,7 +20,11 @@ test('topology dashboard has the service map, operations table and no overlappin
   const { buildTopologyDashboard } = await import('./topologyDashboard.mjs');
   const d = buildTopologyDashboard();
   assert.ok(d.panels.some((p) => p.type === 'nodeGraph'));
-  assert.ok(d.templating.list.some((v) => v.name === 'workbench' && v.options.length === 6), 'workbench selector');
+  const wbVar = d.templating.list.find((v) => v.name === 'workbench');
+  assert.equal(wbVar.options.length, 6, 'workbench selector');
+  // Grafana re-parses `query` by splitting on commas and colons, so values must not contain them (or quotes)
+  assert.equal(wbVar.query.split(', ').length, 6, 'query splits into exactly 6 entries');
+  for (const o of wbVar.options) assert.ok(!/[,:"=~!]/.test(o.value), `value is clean: ${o.value}`);
   assert.ok(d.panels.some((p) => p.type === 'table' && /Operations/.test(p.title)));
   assert.equal(d.panels.filter((p) => p.type === 'nodeGraph').length, 6, 'overview plus one map per workbench');
   const g = d.panels.map((p) => p.gridPos);
