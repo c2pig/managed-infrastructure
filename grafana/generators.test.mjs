@@ -15,3 +15,15 @@ test('provision dry-run sends no writes', async () => {
   await provision({ url: 'http://x', token: 't', dryRun: true, fetchImpl, log: () => {} });
   assert.ok(calls.every((m) => m === 'GET'));
 });
+
+test('topology dashboard has the service map, operations table and no overlapping panels', async () => {
+  const { buildTopologyDashboard } = await import('./topologyDashboard.mjs');
+  const d = buildTopologyDashboard();
+  assert.ok(d.panels.some((p) => p.type === 'nodeGraph'));
+  assert.ok(d.panels.some((p) => p.type === 'table' && /Operations/.test(p.title)));
+  const g = d.panels.map((p) => p.gridPos);
+  for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
+    const a = g[i], b = g[j];
+    assert.equal(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h, false);
+  }
+});
