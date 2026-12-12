@@ -72,3 +72,8 @@ output "billing_export_dataset" {
   value       = "${local.project_id}:${google_bigquery_dataset.billing_export.dataset_id}"
   description = "Pick this dataset when enabling Cloud Billing standard usage cost export in the console."
 }
+
+output "hub_reset_service_account_email" {
+  value       = google_service_account.hub_reset.email
+  description = "Hub weekly reset SA (keyless, Firestore writer). Set as the GCP_RESET_SA repository variable in c2pig/0trust.dev."
+}

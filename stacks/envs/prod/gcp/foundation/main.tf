@@ -407,6 +407,34 @@ resource "google_storage_bucket_iam_member" "hub_tf_deployer_tfstate_bucket_read
   member = "serviceAccount:${google_service_account.hub_tf_deployer.email}"
 }
 
+# 5b-2. Hub weekly reset SA (c2pig/0trust.dev weekly-reset workflow -> Firestore kv_state).
+# Replaces the static GCP_SERVICE_ACCOUNT_JSON key that Cloudflare Pages used for the canonical reset write.
+# Keyless: the workflow impersonates it through the same WIF pool (main branch of the hub repo only).
+resource "google_service_account" "hub_reset" {
+  project      = local.project_id
+  account_id   = "sa-reset-0trust-dev"
+  display_name = "Hub weekly reset (0trust.dev)"
+  description  = "Keyless writer of the hub canonical reset documents in Firestore for ${var.github_hub_repo}."
+
+  depends_on = [
+    google_project_service.apis["iam.googleapis.com"],
+  ]
+}
+
+resource "google_service_account_iam_member" "hub_reset_wif" {
+  service_account_id = google_service_account.hub_reset.name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${var.github_hub_repo}"
+}
+
+# Firestore has no per-collection IAM; the SA has no other roles and no key, so it can only be used from the
+# hub repo's main branch.
+resource "google_project_iam_member" "hub_reset_datastore" {
+  project = local.project_id
+  role    = "roles/datastore.user"
+  member  = "serviceAccount:${google_service_account.hub_reset.email}"
+}
+
 # 5c. Dedicated Platform Infra Terraform Deployer SA (c2pig/managed-infrastructure -> GCS prefix platform/)
 resource "google_service_account" "infra_tf_deployer" {
   project      = local.project_id
