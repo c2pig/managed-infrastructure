@@ -13,10 +13,10 @@ const SIGNIN = '{service_name=~"0trust-signin-poller|0trust-collector"} |= "even
 
 /** One map per workbench. service = service.name in Tempo (see workbenchDashboards.mjs). */
 const WB_MAPS = [
-  { n: 1, title: 'Sales Operations', service: 'zerotrust-lab-agentic-ai.*|zerotrust-mcp-gateway.*' },
-  { n: 2, title: 'IT and Identity', service: 'zerotrust-lab-workforce-identity' },
-  { n: 3, title: 'Engineering', service: 'zerotrust-lab-devsecops' },
-  { n: 4, title: 'Security Operations', service: 'zerotrust-lab-sase-data-secops' },
+  { n: 1, title: 'Sales Operations', service: 'zerotrust-lab-agentic-ai.*|zerotrust-mcp-.*' },
+  { n: 2, title: 'IT and Identity', service: 'zerotrust-lab-workforce-identity.*' },
+  { n: 3, title: 'Engineering', service: 'zerotrust-lab-devsecops.*' },
+  { n: 4, title: 'Security Operations', service: 'zerotrust-lab-sase-data-secops.*' },
   { n: 5, title: 'Finance', service: 'zerotrust-lab-agent-p2p.*' }
 ];
 
