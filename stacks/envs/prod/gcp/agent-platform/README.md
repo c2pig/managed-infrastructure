@@ -23,3 +23,7 @@ Why scripts and not Terraform: the Agent Gateway resource exists only in `google
 - A workbench's access policy allows only that agent's own registered destinations plus the runtime's Google hosts. Registering an entry does not let other agents use it.
 - Binding is permanent for earlier engine revisions, and the first call after binding fails TLS until the engine is redeployed.
 - Gateway enforcement lags about a minute after any registry change; wait before testing.
+
+## Mode and migration
+- `gateway.mode` in `agents.json` (`enforce` or `dry-run`) is the declared mode. Live is `enforce`. A new agent should be bound and tested while the mode is `dry-run`, then the mode is changed in a PR and `apply.sh` re-run.
+- Moving to a differently named gateway (as WB5 did from `afi-p2p-gw` to `agent-egress-gw`): only one egress gateway is allowed per project, so the order is: delete the old registry entries (URLs must be unique), unbind the engine (PATCH `spec.deploymentSpec.agentGatewayConfig` to `{}`), delete the old access policy and binding, authz policy, extension and gateway, then `apply.sh --only <id> --bind`, then redeploy the engine with `--update`.

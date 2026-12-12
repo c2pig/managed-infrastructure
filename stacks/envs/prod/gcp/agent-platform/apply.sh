@@ -14,6 +14,8 @@ ENFORCE=0; BIND=0; ONLY=""
 while [ $# -gt 0 ]; do case "$1" in --enforce) ENFORCE=1 ;; --bind) BIND=1 ;; --only) ONLY="${2:?workbench id}"; shift ;; *) echo "unknown flag $1" >&2; exit 2 ;; esac; shift; done
 cfg() { python3 -c 'import json,sys;d=json.load(open("agents.json"));print(eval(sys.argv[1],{"d":d}))' "$1"; }
 PROJECT=$(cfg 'd["project"]'); REGION=$(cfg 'd["region"]')
+MODE=$(cfg 'd["gateway"].get("mode","dry-run")')
+[ "$MODE" = enforce ] && ENFORCE=1
 GW=$(cfg 'd["gateway"]["name"]'); EXT=$(cfg 'd["gateway"]["extension"]'); POL=$(cfg 'd["gateway"]["policy"]')
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 
@@ -33,7 +35,8 @@ registries:
 YAML
 gcloud network-services agent-gateways import "$GW" --source="$WORK/gw.yaml" --location="$REGION" --project "$PROJECT" --quiet >/dev/null
 
-# The extension mode is gateway-wide: enforcing blocks every bound agent. Keep an existing mode unless --enforce is given.
+# The extension mode is gateway-wide: enforcing blocks every bound agent. It is declared in agents.json (gateway.mode: enforce or dry-run);
+# --enforce forces enforce for one run. An existing extension is only re-imported when the mode is enforce (switching back to dry-run: delete the extension first).
 EXT_EXISTS=0; gcloud beta service-extensions authz-extensions describe "$EXT" --location="$REGION" --project "$PROJECT" >/dev/null 2>&1 && EXT_EXISTS=1
 if [ $ENFORCE = 1 ] || [ $EXT_EXISTS = 0 ]; then
   echo "== IAP authorization extension $EXT ($([ $ENFORCE = 1 ] && echo ENFORCE || echo DRY_RUN))"

@@ -87,3 +87,5 @@ flowchart LR
   REG -.-> M5["WB5 MCP endpoint"]
   REG -.-> M1["WB1 MCP endpoint"]
 ```
+
+Agent Platform stack: the extension mode (`enforce` or `dry-run`) is declared in `stacks/envs/prod/gcp/agent-platform/agents.json` (`gateway.mode`, live `enforce`), and the README documents the gateway migration order.
