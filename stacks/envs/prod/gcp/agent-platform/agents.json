@@ -1,0 +1,36 @@
+{
+  "_comment": "Shared Agent Platform layer (egress Agent Gateway + Agent Registry), generic and owned by managed infrastructure. A workbench owns its agent (Agent Runtime engine) and MCP endpoint; it declares them here with its own short prefix (wb5, wb1) and apply.sh reconciles the gateway, registry entries, per-agent access policy and (optionally) the engine binding.",
+  "project": "zerotrust-dev-c2pig",
+  "region": "us-central1",
+  "gateway": {
+    "name": "agent-egress-gw",
+    "extension": "agent-egress-ext",
+    "policy": "agent-egress-pol"
+  },
+  "workbenches": [
+    {
+      "id": "agent-federated-identity",
+      "prefix": "wb5",
+      "base_url": "https://zerotrust-lab-agent-p2p-cgiulaam4q-uc.a.run.app",
+      "engine": "projects/157608776247/locations/us-central1/reasoningEngines/2686433186732310528",
+      "entries": [
+        {
+          "suffix": "mcp",
+          "path": "/agent-api/mcp",
+          "kind": "mcp",
+          "toolspec": "toolspecs/wb5-mcp.json"
+        },
+        {
+          "suffix": "exchange",
+          "path": "/agent-api/exchange",
+          "kind": "http"
+        },
+        {
+          "suffix": "origin",
+          "path": "",
+          "kind": "http"
+        }
+      ]
+    }
+  ]
+}

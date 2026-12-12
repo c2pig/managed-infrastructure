@@ -71,3 +71,17 @@ flowchart TB
 ## Grafana as code (`grafana/`, `stacks/envs/prod/grafana`)
 
 Dashboard and alert generators live in `grafana/` (moved from `c2pig/0trust.dev` `infra/grafana`). Workflow `.github/workflows/grafana.yml` tests them on PRs, upserts via the Grafana API on merge to `main` (phase 1) and runs a nightly `terraform plan` of `stacks/envs/prod/grafana` as drift detection (phase 2). The token is read from Secret Manager `grafana-sa-token` through keyless WIF (`sa-tf-managed-infra`, accessor binding in foundation); no GitHub secret holds it. Repo variable `GRAFANA_URL` is required.
+
+## Agent Platform (shared egress governance)
+
+`stacks/envs/prod/gcp/agent-platform/` owns one egress Agent Gateway (`agent-egress-gw`), its IAP authorization extension and policy, and the reconcile scripts. Workbenches own their agent (Agent Runtime engine) and MCP endpoint and declare them, with a short prefix, in `agents.json`. Registry entries and a per-agent access policy are created per workbench; the gateway allows an agent to reach only its own registered destinations plus the runtime's Google hosts. It is scripted because the Agent Gateway resource exists only in `google-nightly`. Setup and run order: that stack's README.
+
+```mermaid
+flowchart LR
+  A5["WB5 agent (Agent Runtime)"] --> GW["agent-egress-gw (managed)"]
+  A1["WB1 agent (Agent Runtime)"] --> GW
+  GW --> AZ["IAP authz extension and policy"]
+  GW -.->|"registered only"| REG["Agent Registry (per workbench entries)"]
+  REG -.-> M5["WB5 MCP endpoint"]
+  REG -.-> M1["WB1 MCP endpoint"]
+```
