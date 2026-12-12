@@ -1,0 +1,83 @@
+name: Grafana (dashboards and alerts as code)
+
+# PRs: unit tests + generate JSON (no Grafana access).
+# main: apply via the Terraform stack once it is adopted; until then run the idempotent provisioner.
+# Token is read from Secret Manager (grafana-sa-token) through keyless WIF; no GitHub secret holds it.
+on:
+  pull_request:
+    paths: ["grafana/**", "stacks/envs/prod/grafana/**", ".github/workflows/grafana.yml"]
+  push:
+    branches: [main]
+    paths: ["grafana/**", ".github/workflows/grafana.yml"]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "provision = API upsert (phase 1); drift = report only"
+        type: choice
+        default: drift
+        options: [provision, drift]
+  schedule:
+    - cron: "17 3 * * *" # nightly drift check
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grafana-apply
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: node --test grafana/generators.test.mjs
+      - run: node grafana/emit-json.mjs "$RUNNER_TEMP/grafana-json"
+
+  apply:
+    needs: verify
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GRAFANA_URL: ${{ vars.GRAFANA_URL }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_TF_SERVICE_ACCOUNT }}
+      - name: Read Grafana token
+        run: |
+          set -euo pipefail
+          TOKEN="$(gcloud secrets versions access latest --secret=grafana-sa-token)"
+          echo "::add-mask::$TOKEN"
+          echo "GRAFANA_SA_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: "1.11.4"
+          terraform_wrapper: false
+      - name: Check configuration
+        run: test -n "$GRAFANA_URL" || { echo "::error::Set repo variable GRAFANA_URL"; exit 1; }
+      - name: Provision (phase 1, idempotent upsert)
+        if: github.event_name == 'push' || inputs.mode == 'provision'
+        run: node grafana/provision-role-dashboards.mjs
+      - name: Drift check (phase 2, Terraform plan)
+        if: github.event_name == 'schedule' || inputs.mode == 'drift'
+        working-directory: stacks/envs/prod/grafana
+        env:
+          TF_VAR_grafana_url: ${{ vars.GRAFANA_URL }}
+          TF_VAR_grafana_token: ${{ env.GRAFANA_SA_TOKEN }}
+        run: |
+          node "$GITHUB_WORKSPACE/grafana/emit-json.mjs" "$PWD/generated"
+          terraform init -input=false
+          terraform plan -input=false -no-color -detailed-exitcode

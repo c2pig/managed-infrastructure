@@ -444,3 +444,12 @@ resource "google_storage_bucket_iam_member" "infra_tf_deployer_tfstate_bucket_re
   role   = "roles/storage.legacyBucketReader"
   member = "serviceAccount:${google_service_account.infra_tf_deployer.email}"
 }
+
+# 5d. Grafana provisioning: the CI deployer may read only the hand-created Grafana service account token.
+# (Secret is created by hand; Terraform manages the IAM binding only.) Applied from a trusted workstation.
+resource "google_secret_manager_secret_iam_member" "infra_tf_deployer_grafana_sa_token" {
+  project   = local.project_id
+  secret_id = "grafana-sa-token"
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.infra_tf_deployer.email}"
+}
