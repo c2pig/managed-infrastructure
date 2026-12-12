@@ -31,6 +31,25 @@
           "kind": "http"
         }
       ]
+    },
+    {
+      "id": "agentic-ai-security",
+      "prefix": "wb1",
+      "base_url": "https://zerotrust-lab-agentic-ai-cgiulaam4q-uc.a.run.app",
+      "engine": "projects/157608776247/locations/us-central1/reasoningEngines/6566161120409681920",
+      "entries": [
+        {
+          "suffix": "mcp",
+          "path": "/agent-api/mcp",
+          "kind": "mcp",
+          "toolspec": "toolspecs/wb1-mcp.json"
+        },
+        {
+          "suffix": "origin",
+          "path": "",
+          "kind": "http"
+        }
+      ]
     }
   ]
 }
