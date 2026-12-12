@@ -14,7 +14,7 @@ const SIGNIN = '{service_name=~"0trust-signin-poller|0trust-collector"} |= "even
 let id = 1;
 const gp = (x, y, w, h) => ({ x, y, w, h });
 const stat = (title, expr, x, description, noValue = 'waiting') => ({
-  id: id++, type: 'stat', title, description, gridPos: gp(x, 18, 6, 4), datasource: LOKI,
+  id: id++, type: 'stat', title, description, gridPos: gp(x, 30, 6, 4), datasource: LOKI,
   targets: [{ refId: 'A', datasource: LOKI, expr, queryType: 'instant' }],
   options: { reduceOptions: { calcs: ['lastNotNull'] }, colorMode: 'background' },
   fieldConfig: { defaults: { unit: 'short', noValue, thresholds: { mode: 'absolute', steps: [{ color: 'green', value: null }] } }, overrides: [] }
@@ -40,6 +40,21 @@ export function buildTopologyDashboard() {
       id: id++, type: 'timeseries', title: 'Failed calls between services (per second)',
       gridPos: gp(12, 14, 12, 4), datasource: PROM,
       targets: [{ refId: 'A', datasource: PROM, expr: 'sum by (client, server) (rate(traces_service_graph_request_failed_total[$__rate_interval]))', legendFormat: '{{client}} to {{server}}' }]
+    },
+    {
+      id: id++, type: 'table', title: 'Operations (rate, error rate, p90 duration)',
+      description: 'Per service and operation, from Tempo span metrics (traces_spanmetrics_*). Same view as Explore with the Service Graph query. Empty if span metrics are not generated for this stack.',
+      gridPos: gp(0, 22, 24, 8), datasource: PROM,
+      targets: [
+        { refId: 'A', datasource: PROM, instant: true, format: 'table', expr: 'sum by (service, span_name) (rate(traces_spanmetrics_calls_total{span_kind="SPAN_KIND_SERVER"}[$__range]))' },
+        { refId: 'B', datasource: PROM, instant: true, format: 'table', expr: 'sum by (service, span_name) (rate(traces_spanmetrics_calls_total{span_kind="SPAN_KIND_SERVER", status_code="STATUS_CODE_ERROR"}[$__range]))' },
+        { refId: 'C', datasource: PROM, instant: true, format: 'table', expr: 'histogram_quantile(0.9, sum by (le, service, span_name) (rate(traces_spanmetrics_latency_bucket{span_kind="SPAN_KIND_SERVER"}[$__range])))' }
+      ],
+      transformations: [
+        { id: 'joinByField', options: { byField: 'span_name', mode: 'outer' } },
+        { id: 'organize', options: { excludeByName: { Time: true, 'Time 1': true, 'Time 2': true, 'Time 3': true }, renameByName: { service: 'Service', span_name: 'Operation', 'Value #A': 'Rate (req/s)', 'Value #B': 'Error rate (req/s)', 'Value #C': 'Duration p90 (s)' } } }
+      ],
+      fieldConfig: { defaults: { noValue: 'waiting for traffic' }, overrides: [] }
     },
     stat('Cloudflare Access sign-ins', `sum(count_over_time(${SIGNIN} | source="cloudflare_access" [$__range]))`, 0, 'Sign-ins at the edge. Collector data, not a traced call. Empty when nobody signed in.'),
     stat('Okta sign-ins', `sum(count_over_time(${SIGNIN} | source="okta" [$__range]))`, 6, 'Identity provider logins seen by the collector.'),
