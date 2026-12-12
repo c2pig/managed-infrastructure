@@ -354,6 +354,18 @@ resource "google_service_account_iam_member" "lab_deployer_wif" {
   member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${each.key}"
 }
 
+# 5a-2. Cloudflare Pages deploy token: stored once in Secret Manager and read by each lab's deploy workflow over
+# GitHub OIDC (WIF, main branch only), replacing a per-repo CLOUDFLARE_API_TOKEN copy. Value set out of band with
+# scripts/set-cloudflare-deploy-token.sh.
+resource "google_secret_manager_secret_iam_member" "lab_deployer_cloudflare_pages_token" {
+  for_each = local.lab_repo_slugs
+
+  project   = local.project_id
+  secret_id = google_secret_manager_secret.shells["cloudflare-pages-deploy-token"].secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.lab_deployer[each.key].email}"
+}
+
 resource "google_artifact_registry_repository_iam_member" "lab_deployer_ar_writer" {
   for_each = local.lab_repo_slugs
 

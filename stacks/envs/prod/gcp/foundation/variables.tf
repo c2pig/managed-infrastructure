@@ -140,6 +140,7 @@ variable "secret_ids" {
     "lab3-github-token",
     "okta-api-token",
     "cloudflare-api-token",
+    "cloudflare-pages-deploy-token",
     "grafana-otlp-auth-header",
   ]
   description = "Secret Manager secret shell IDs to provision (metadata only; secret versions are populated out-of-band per docs/secrets.md)."
