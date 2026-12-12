@@ -238,7 +238,6 @@ resource "google_artifact_registry_repository" "labs" {
 locals {
   # Lab-exclusive secret shells and the lab slug that owns them (everything else defaults to owner=platform).
   secret_owners = {
-    "lab1-jwt-secret"              = "workforce-journey"
     "lab1-pam-api-token"           = "workforce-journey"
     "lab1-entra-ext-client-secret" = "workforce-journey"
     "lab2-sn-agent-callback-token" = "agentic-transaction"
@@ -278,21 +277,6 @@ resource "google_secret_manager_secret_version" "grafana_otlp_auth_header" {
   secret                 = google_secret_manager_secret.shells["grafana-otlp-auth-header"].id
   secret_data_wo         = var.grafana_otlp_auth_header
   secret_data_wo_version = var.grafana_otlp_auth_header_version
-}
-
-# 4c. Optional ephemeral + write-only version for lab1-jwt-secret (zero plaintext in terraform.tfstate)
-ephemeral "random_bytes" "lab1_jwt_secret" {
-  count = var.lab1_jwt_secret_version > 0 ? 1 : 0
-
-  length = 32
-}
-
-resource "google_secret_manager_secret_version" "lab1_jwt_secret" {
-  count = var.lab1_jwt_secret_version > 0 ? 1 : 0
-
-  secret                 = google_secret_manager_secret.shells["lab1-jwt-secret"].id
-  secret_data_wo         = ephemeral.random_bytes.lab1_jwt_secret[0].hex
-  secret_data_wo_version = var.lab1_jwt_secret_version
 }
 
 # 5. GitHub Actions Workload Identity Federation (OIDC -> GCP) + Per-Repo Least-Privilege Deployer SAs
