@@ -7,7 +7,6 @@ locals {
     private     = { uid = "0trust-private", title = "0trust private (admin only)" }
   }
   dashboard_files = fileset("${path.module}/generated/dashboards", "*/*.json")
-  alert_files     = fileset("${path.module}/generated/alert-rules", "*.json")
 }
 
 resource "grafana_folder" "this" {
