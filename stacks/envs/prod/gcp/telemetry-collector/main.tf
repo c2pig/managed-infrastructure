@@ -7,7 +7,6 @@ locals {
 
   # env var => Secret Manager secret id
   secret_env = {
-    OKTA_API_TOKEN                = "okta-api-token"
     CF_ACCESS_AUDIT_TOKEN         = "cloudflare-api-token"
     SERVICENOW_READER_CREDENTIALS = "servicenow-reader-credentials"
     OTLP_AUTH_HEADER              = "grafana-otlp-auth-header"
@@ -183,6 +182,10 @@ resource "google_cloud_run_v2_service" "collector" {
       env {
         name  = "OKTA_KMS_KEY_ID"
         value = "okta-collector-jwt-v1"
+      }
+      env {
+        name  = "OKTA_ASSERTION"
+        value = "on"
       }
       env {
         name  = "SERVICENOW_INSTANCE_URL"
