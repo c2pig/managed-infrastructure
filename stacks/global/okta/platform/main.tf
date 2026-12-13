@@ -117,6 +117,28 @@ resource "okta_app_group_assignment" "cloudflare_access_temp_pass" {
   group_id = okta_group.temp_security_pass.id
 }
 
+# Read-only API Service app for zerotrust-collector (private_key_jwt signed by Cloud KMS; no stored secret).
+resource "okta_app_oauth" "telemetry_collector" {
+  label                      = "0trust-telemetry-collector"
+  type                       = "service"
+  grant_types                = ["client_credentials"]
+  token_endpoint_auth_method = "private_key_jwt"
+  omit_secret                = true
+
+  jwks {
+    kid = var.collector_jwk_kid
+    kty = "RSA"
+    n   = var.collector_jwk_n
+    e   = var.collector_jwk_e
+  }
+}
+
+resource "okta_app_oauth_api_scope" "telemetry_collector_logs" {
+  app_id = okta_app_oauth.telemetry_collector.id
+  issuer = "https://${var.okta_org_name}.${var.okta_base_url}"
+  scopes = ["okta.logs.read"]
+}
+
 resource "okta_app_bookmark" "workforce_journey" {
   label                 = "0trust.dev Lab 1 — Workforce Identity"
   url                   = var.lab1_url

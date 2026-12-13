@@ -70,6 +70,40 @@ resource "google_project_iam_member" "bq_jobs" {
   member  = "serviceAccount:${google_service_account.collector.email}"
 }
 
+# Asymmetric signing key for Okta OAuth API Service (private_key_jwt, RS256). Private key never leaves Cloud KMS.
+module "kms" {
+  source = "../../../../../modules/kms-signer"
+
+  gcp_project_id = local.project_id
+  gcp_region     = var.gcp_region
+  key_ring_name  = "kr-telemetry-collector"
+  enable_kms_api = true
+
+  keys = {
+    okta_collector_jwt = {
+      name      = "okta-collector-jwt"
+      purpose   = "ASYMMETRIC_SIGN"
+      algorithm = "RSA_SIGN_PKCS1_2048_SHA256"
+    }
+  }
+
+  iam_bindings = {
+    collector_sign = {
+      key    = "okta_collector_jwt"
+      role   = "roles/cloudkms.signerVerifier"
+      member = "serviceAccount:${google_service_account.collector.email}"
+    }
+  }
+
+  labels = {
+    owner = "telemetry-collector"
+  }
+}
+
+data "google_kms_crypto_key_version" "okta_collector_jwt" {
+  crypto_key = module.kms.key_ids["okta_collector_jwt"]
+}
+
 # --- queue ------------------------------------------------------------------------------------------------------------------
 
 resource "google_pubsub_topic" "events" {
@@ -137,6 +171,18 @@ resource "google_cloud_run_v2_service" "collector" {
       env {
         name  = "OKTA_ORG_URL"
         value = var.okta_org_url
+      }
+      env {
+        name  = "OKTA_CLIENT_ID"
+        value = var.okta_client_id
+      }
+      env {
+        name  = "OKTA_KMS_KEY_VERSION"
+        value = module.kms.key_version_ids["okta_collector_jwt"]
+      }
+      env {
+        name  = "OKTA_KMS_KEY_ID"
+        value = "okta-collector-jwt-v1"
       }
       env {
         name  = "SERVICENOW_INSTANCE_URL"

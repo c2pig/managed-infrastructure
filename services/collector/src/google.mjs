@@ -32,3 +32,15 @@ export async function bqQuery(project, sql, fetchImpl = fetch, token) {
   const names = (body.schema?.fields ?? []).map((f) => f.name);
   return (body.rows ?? []).map((r) => Object.fromEntries(r.f.map((c, i) => [names[i], c.v])));
 }
+
+/** Sign a base64 SHA-256 digest using an asymmetric Cloud KMS key version; returns base64 signature. */
+export async function kmsSignSha256(keyVersion, digestBase64, fetchImpl = fetch, token) {
+  const t = token ?? (await accessToken(fetchImpl));
+  const res = await fetchImpl(`https://cloudkms.googleapis.com/v1/${keyVersion}:asymmetricSign`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ digest: { sha256: digestBase64 } })
+  });
+  if (!res.ok) throw new Error(`kms asymmetricSign HTTP ${res.status}`);
+  return (await res.json()).signature;
+}

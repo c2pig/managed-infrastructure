@@ -30,6 +30,12 @@ variable "okta_org_url" {
   default = "https://integrator-7711076.okta.com"
 }
 
+variable "okta_client_id" {
+  type        = string
+  default     = "0oa1axcs5zfIshR35698"
+  description = "OAuth client ID of the read-only 0trust-telemetry-collector Okta API service app (not a secret)."
+}
+
 variable "servicenow_instance_url" {
   type    = string
   default = "https://dev500636.service-now.com"

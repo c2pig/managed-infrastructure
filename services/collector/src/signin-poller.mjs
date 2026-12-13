@@ -8,11 +8,14 @@
  *   TELEMETRY_PSEUDONYM_SALT              required for any source
  *   OTLP_ENDPOINT, OTLP_AUTH_HEADER       Grafana OTLP gateway (required)
  *   CF_ACCOUNT_ID, CF_ACCESS_AUDIT_TOKEN  Access source (token needs "Access: Audit Logs Read")
- *   OKTA_ORG_URL, OKTA_API_TOKEN          Okta source (read-only token)
+ *   OKTA_ORG_URL                          Okta org base URL
+ *   OKTA_CLIENT_ID, OKTA_KMS_KEY_VERSION  Okta OAuth API Service (private_key_jwt via Cloud KMS)
+ *   OKTA_API_TOKEN                        Okta SSWS fallback token (read-only)
  *   POLL_WINDOW_MINUTES                   default 20; runs overlap on purpose, repeated records carry the same timestamp and body so Loki drops them
  * Output: one `edge.signin` record per event plus one `edge.signin_poller.run` health record per source and run.
  */
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { kmsSignSha256 } from './google.mjs';
 
 export function pseudonym(salt, identity) {
   if (!identity) return 'u_anonymous';
@@ -85,13 +88,58 @@ export async function pollAccess(env, sinceIso, untilIso, fetchImpl = fetch) {
   return (body.result ?? []).map((r) => normalizeAccessEvent(r, env.TELEMETRY_PSEUDONYM_SALT)).filter(Boolean);
 }
 
+const b64u = (v) => Buffer.from(v).toString('base64url');
+
+/**
+ * Okta OAuth API Service token via Cloud KMS RS256 private_key_jwt (scope okta.logs.read).
+ */
+export async function oktaAccessToken(env, fetchImpl = fetch, now = Date.now()) {
+  const base = env.OKTA_ORG_URL.replace(/\/+$/, '');
+  const tokenEndpoint = `${base}/oauth2/v1/token`;
+  const iat = Math.floor(now / 1000);
+  const header = { alg: 'RS256', typ: 'JWT', ...(env.OKTA_KMS_KEY_ID ? { kid: env.OKTA_KMS_KEY_ID } : {}) };
+  const payload = { iss: env.OKTA_CLIENT_ID, sub: env.OKTA_CLIENT_ID, aud: tokenEndpoint, iat, exp: iat + 300, jti: randomUUID() };
+  const signingInput = `${b64u(JSON.stringify(header))}.${b64u(JSON.stringify(payload))}`;
+  const digestBase64 = createHash('sha256').update(signingInput).digest('base64');
+  const sigBase64 = await kmsSignSha256(env.OKTA_KMS_KEY_VERSION, digestBase64, fetchImpl);
+  const assertion = `${signingInput}.${Buffer.from(sigBase64, 'base64').toString('base64url')}`;
+  const res = await fetchImpl(tokenEndpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    body: new URLSearchParams({
+      grant_type: 'client_credentials',
+      scope: 'okta.logs.read',
+      client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+      client_assertion: assertion
+    })
+  });
+  if (!res.ok) throw new Error(`Okta token HTTP ${res.status}`);
+  return (await res.json()).access_token;
+}
+
+/** Prefers Cloud KMS private_key_jwt; falls back to SSWS OKTA_API_TOKEN when configured. */
+export async function oktaAuthHeader(env, fetchImpl = fetch, now = Date.now()) {
+  if (env.OKTA_ASSERTION !== 'off' && env.OKTA_CLIENT_ID && env.OKTA_KMS_KEY_VERSION) {
+    try {
+      return `Bearer ${await oktaAccessToken(env, fetchImpl, now)}`;
+    } catch (err) {
+      if (!env.OKTA_API_TOKEN) throw err;
+    }
+  }
+  if (!env.OKTA_API_TOKEN) throw new Error('Okta credential not configured');
+  return `SSWS ${env.OKTA_API_TOKEN}`;
+}
+
+export const isOktaConfigured = (env) => Boolean(env.OKTA_ORG_URL && (env.OKTA_API_TOKEN || (env.OKTA_ASSERTION !== 'off' && env.OKTA_CLIENT_ID && env.OKTA_KMS_KEY_VERSION)));
+
 const OKTA_FILTER = ['user.session.start', 'user.authentication.sso', 'user.authentication.auth_via_mfa', 'user.account.lock', 'policy.evaluate_sign_on'].map((t) => `eventType eq "${t}"`).join(' or ');
 export async function pollOkta(env, sinceIso, untilIso, fetchImpl = fetch, maxPages = 5) {
   const base = env.OKTA_ORG_URL.replace(/\/+$/, '');
+  const auth = await oktaAuthHeader(env, fetchImpl);
   let url = `${base}/api/v1/logs?${new URLSearchParams({ since: sinceIso, until: untilIso, limit: '1000', sortOrder: 'ASCENDING', filter: OKTA_FILTER })}`;
   const out = [];
   for (let page = 0; url && page < maxPages; page++) {
-    const { body, link } = await getJson(fetchImpl, url, { Authorization: `SSWS ${env.OKTA_API_TOKEN}`, Accept: 'application/json' });
+    const { body, link } = await getJson(fetchImpl, url, { Authorization: auth, Accept: 'application/json' });
     out.push(...body.map((e) => normalizeOktaEvent(e, env.TELEMETRY_PSEUDONYM_SALT)).filter(Boolean));
     url = /<([^>]+)>;\s*rel="next"/.exec(link ?? '')?.[1] ?? null;
   }
@@ -107,7 +155,7 @@ export async function run(env, fetchImpl = fetch, now = Date.now()) {
 
   const sources = [
     ['cloudflare_access', Boolean(env.CF_ACCOUNT_ID && env.CF_ACCESS_AUDIT_TOKEN), () => pollAccess(env, since, until, fetchImpl)],
-    ['okta', Boolean(env.OKTA_ORG_URL && env.OKTA_API_TOKEN), () => pollOkta(env, since, until, fetchImpl)]
+    ['okta', isOktaConfigured(env), () => pollOkta(env, since, until, fetchImpl)]
   ];
   for (const [name, configured, poll] of sources) {
     if (!env.TELEMETRY_PSEUDONYM_SALT) { note(name, 'skipped', 0, 'TELEMETRY_PSEUDONYM_SALT is not set'); continue; }
