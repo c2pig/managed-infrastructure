@@ -132,7 +132,6 @@ variable "github_lab_repos" {
 variable "secret_ids" {
   type = list(string)
   default = [
-    "lab-router-secret",
     "lab1-pam-api-token",
     "lab1-entra-ext-client-secret",
     "lab2-sn-agent-callback-token",
