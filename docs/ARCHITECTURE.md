@@ -96,3 +96,5 @@ flowchart LR
 ```
 
 Agent Platform stack: the extension mode (`enforce` or `dry-run`) is declared in `stacks/envs/prod/gcp/agent-platform/agents.json` (`gateway.mode`, live `enforce`), and the README documents the gateway migration order.
+
+Entra applications stack: the `azuread` provider authenticates in CI through a GitHub OIDC federated credential on `0trust-terraform-ci` (no stored client secret on the plan job), while the `msgraph` provider keeps `use_oidc = false` and uses the client secret Terraform generates for `0trust-entra-userflow-admin`.
