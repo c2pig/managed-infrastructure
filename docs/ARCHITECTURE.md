@@ -89,10 +89,12 @@ The telemetry collector service (`services/collector/`, moved from `c2pig/0trust
 flowchart LR
   A5["WB5 agent (Agent Runtime)"] --> GW["agent-egress-gw (managed)"]
   A1["WB1 agent (Agent Runtime)"] --> GW
+  A6["WB6 agent (Agent Runtime)"] --> GW
   GW --> AZ["IAP authz extension and policy"]
   GW -.->|"registered only"| REG["Agent Registry (per workbench entries)"]
   REG -.-> M5["WB5 MCP endpoint"]
   REG -.-> M1["WB1 MCP endpoint"]
+  REG -.-> M6["WB6 MCP endpoint"]
 ```
 
 Agent Platform stack: the extension mode (`enforce` or `dry-run`) is declared in `stacks/envs/prod/gcp/agent-platform/agents.json` (`gateway.mode`, live `enforce`), and the README documents the gateway migration order.

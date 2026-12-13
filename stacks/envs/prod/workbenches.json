@@ -32,6 +32,12 @@
       "route_path": "/agent-federated-identity",
       "pages_project": true,
       "deployer_sa_slug": "agent-fed-id"
+    },
+    {
+      "id": "ai-secops",
+      "repo": "c2pig/0trust-ai-secops",
+      "route_path": "/ai-secops",
+      "pages_project": true
     }
   ]
 }

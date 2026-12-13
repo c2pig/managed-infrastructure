@@ -120,5 +120,40 @@
     "agentKind": "engine",
     "contentCapture": true,
     "contentService": "zerotrust-lab-agent-p2p"
+  },
+  {
+    "id": "ai-secops",
+    "number": 6,
+    "uid": "0trust-wb-ai-secops",
+    "dashboardTitle": "AI SecOps analyst agent",
+    "serviceRegex": "zerotrust-lab-ai-secops",
+    "topologyTitle": "Security Operations AI",
+    "topologyServiceRegex": "zerotrust-lab-ai-secops.*",
+    "controlsMode": "custom",
+    "controls": [
+      {
+        "title": "Skill calls",
+        "filter": "system=\"skill-mcp-server\"",
+        "description": "Read-only skill queries executed by the AI SecOps analyst."
+      },
+      {
+        "title": "Injection flags",
+        "filter": "reason_code=\"INJECTION_FLAGGED\"",
+        "description": "Prompt injection payloads quarantined from untrusted telemetry."
+      },
+      {
+        "title": "Tines 3B runs",
+        "filter": "type=\"soar.dispatched\"",
+        "description": "Human-approved playbooks verified via asymmetric ECDSA signature."
+      },
+      {
+        "title": "Denied actions",
+        "filter": "decision=\"deny\"",
+        "description": "Rule tuning, unapproved actions, or replay attempts blocked."
+      }
+    ],
+    "agentKind": "engine",
+    "contentCapture": true,
+    "contentService": "zerotrust-lab-ai-secops"
   }
 ]
