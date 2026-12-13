@@ -6,13 +6,22 @@
  *   sign-ins          body {event_id,source,outcome...} (scripts/telemetry/signin-poller.mjs)
  * Grafana is operational telemetry. The Auditor dashboard shows control status and links to evidence; it is never the evidence.
  */
+import { readFileSync } from 'node:fs';
+
 const LOKI = { type: 'loki', uid: 'grafanacloud-logs' };
 const TEMPO = { type: 'tempo', uid: 'grafanacloud-traces' };
 const PROM = { type: 'prometheus', uid: 'grafanacloud-prom' };
 
-const ENGINE = '{service_name=~"zerotrust-lab-agent-p2p|agent-federated-identity"} |= "afi.event/v1" | json';
-// Decision events from every workbench (WB1-WB5 share the afi.event/v1 schema). ENGINE stays WB5 only: ledger, approval and evidence fields exist there alone.
-const ALL = '{service_name=~"zerotrust-lab-.*|agent-federated-identity"} |= "afi.event/v1" | json';
+const CATALOG = JSON.parse(readFileSync(new URL('./workbench-observability.json', import.meta.url), 'utf8'));
+const uniq = (xs) => [...new Set(xs)];
+const wb5Entry = CATALOG.find((w) => w.controlsMode === 'wb5');
+const WB5_SERVICES = uniq([...(wb5Entry ? wb5Entry.serviceRegex.split('|') : []), 'agent-federated-identity']).join('|');
+const ALL_WB_SERVICES = uniq([...CATALOG.flatMap((w) => w.serviceRegex.split('|')), 'agent-federated-identity']).join('|');
+const PLATFORM_SERVICES = uniq(['0trust-.*', ...ALL_WB_SERVICES.split('|')]).join('|');
+
+const ENGINE = `{service_name=~"${WB5_SERVICES}"} |= "afi.event/v1" | json`;
+// Decision events from every workbench (WB1-WB6 share the afi.event/v1 schema). ENGINE stays WB5 only: ledger, approval and evidence fields exist there alone.
+const ALL = `{service_name=~"${ALL_WB_SERVICES}"} |= "afi.event/v1" | json`;
 const ALL_LINE = '| line_format "{{.at}} {{.severity}} lab={{.lab}} {{.system}} {{.action}} {{.decision}} {{.reason_code}}"';
 const ROUTER = '{service_name="0trust-lab-router"} |= "\\"event\\":" | json';
 const SIGNIN = '{service_name=~"0trust-signin-poller|0trust-collector"} |= "event_id"';
@@ -83,7 +92,7 @@ export function buildDashboards() {
     series('Allow, deny and pending over time', `sum by (decision) (count_over_time(${ALL} [$__auto]))`, 0, 4, 12, undefined, '{{decision}}'),
     series('Ledger append latency p95 (ms)', `quantile_over_time(0.95, ${ENGINE} | ledger_append_ms!="" | unwrap ledger_append_ms [$__auto])`, 12, 4, 12, 'KMS sign plus append.', 'p95'),
     prom('Exporter health (engine to Grafana)', 'sum by (signal, result) (increase(afi_otlp_export_total[$__rate_interval]))', 0, 12, 12, 'Drops and errors mean telemetry is incomplete. The count also shows on /status.'),
-    series('Server errors (5xx) by service', `sum by (service_name) (count_over_time({service_name=~"0trust-.*|zerotrust-lab-.*"} | json | status=~"5.." [$__auto]))`, 12, 12, 12, '5xx per service from the per-request logs.', '{{service_name}}'),
+    series('Server errors (5xx) by service', `sum by (service_name) (count_over_time({service_name=~"${PLATFORM_SERVICES}"} | json | status=~"5.." [$__auto]))`, 12, 12, 12, '5xx per service from the per-request logs.', '{{service_name}}'),
     series('Collector runs by source and status', `sum by (source, status) (count_over_time(${COLLECTOR} |= "collector.run" | json [$__auto]))`, 0, 20, 24, 'One record per source per run. Fails and skips show here.', '{{source}} {{status}}'),
     traces('Engine spans (task, broker, gateway, approval, ledger)', '{ name =~ "task|broker.exchange|gateway.decision|tool.call|approval.decide|ledger.append|chain.verify" }', 0, 28, 24, 'Slowest first. Each task is one trace.'),
     logs('Failures and unclassified events', `${ENGINE} | severity="critical" or reason_code="UNCLASSIFIED" ${ENGINE_LINE}`, 0, 37)
@@ -108,9 +117,9 @@ export function buildDashboards() {
     stat('Tasks run (period)', `sum(count_over_time(${ENGINE} | type="token.exchanged" [$__range]))`, 16, 0, { w: 8, description: 'Proxy: one hardened token exchange per task step.' }),
     series('Cost by service, latest day (billing currency)', `sum by (service) (max_over_time(${KPI('kpi.daily_cost')} | unwrap amount [30m]))`, 0, 4, 12, 'From the billing export, refreshed every 15 minutes by the collector.', '{{service}}'),
     series('Ledger rows written per hour', `sum(count_over_time(${ENGINE} | ledger_written="true" [1h]))`, 12, 4, 12, 'Each row is one Cloud KMS sign (plus one per approval, token and batch).', 'ledger rows'),
-    stat('Telemetry log volume (bytes)', `sum(bytes_over_time({service_name=~"0trust-.*|zerotrust-lab-.*|agent-federated-identity"} [$__range]))`, 0, 12, { description: 'Against the Grafana Cloud free tier log allowance.' }),
+    stat('Telemetry log volume (bytes)', `sum(bytes_over_time({service_name=~"${PLATFORM_SERVICES}"} [$__range]))`, 0, 12, { description: 'Against the Grafana Cloud free tier log allowance.' }),
     stat('Events per task step', `sum(count_over_time(${ENGINE} [$__range])) / sum(count_over_time(${ENGINE} | type="token.exchanged" [$__range]))`, 6, 12, { description: 'Engine events divided by token exchanges. Shows blank if no task ran.' }),
-    series('Log volume by service', `sum by (service_name) (bytes_over_time({service_name=~"0trust-.*|zerotrust-lab-.*|agent-federated-identity"} [$__auto]))`, 0, 16, 24, undefined, '{{service_name}}'),
+    series('Log volume by service', `sum by (service_name) (bytes_over_time({service_name=~"${PLATFORM_SERVICES}"} [$__auto]))`, 0, 16, 24, undefined, '{{service_name}}'),
     logs('Billing collector runs', `${COLLECTOR} |= "collector.run" |= "billing" | line_format "{{.event}} {{.source}} status={{.status}} count={{.count}}"`, 0, 24, 24, 'One line per 15 minute collector run. Shows when the cost feed last worked.')
   ], 'What the platform costs against the $10 monthly budget, and what drives it.');
 
@@ -124,7 +133,7 @@ export function buildDashboards() {
     series('Visit length by workbench (s)', `avg by (lab) (avg_over_time(${ROUTER} | event="lease.ended" | unwrap duration_s [$__auto]))`, 12, 4, 12, undefined, '{{lab}}'),
     series('Visit outcomes (released or expired)', `sum by (outcome) (count_over_time(${ROUTER} | event="lease.ended" [$__auto]))`, 0, 12, 12, undefined, '{{outcome}}'),
     series('Bot-check results', `sum by (outcome, reason) (count_over_time(${ROUTER} | event="turnstile.lease" [$__auto]))`, 12, 12, 12, 'A rise in failures means visitors are stuck at the first screen.', '{{outcome}} {{reason}}'),
-    series('Server errors (5xx) by service', `sum by (service_name) (count_over_time({service_name=~"0trust-.*|zerotrust-lab-.*"} | json | status=~"5.." [$__auto]))`, 0, 20, 24, 'Errors a visitor would see, per service.', '{{service_name}}'),
+    series('Server errors (5xx) by service', `sum by (service_name) (count_over_time({service_name=~"${PLATFORM_SERVICES}"} | json | status=~"5.." [$__auto]))`, 0, 20, 24, 'Errors a visitor would see, per service.', '{{service_name}}'),
     logs('Visit events', `${ROUTER} | event=~"lease.started|lease.ended|lease.denied" ${ROUTER_LINE}`, 0, 28, 24)
   ], 'Onboarding smoothness and time spent in the labs. Counts only, no visitor identity.');
 
@@ -151,7 +160,7 @@ export function buildDashboards() {
     series('Decisions per hour', `sum(count_over_time(${ALL} [1h]))`, 0, 4, 12, undefined, 'decisions'),
     series('Decisions by severity', `sum by (severity) (count_over_time(${ALL} [$__auto]))`, 0, 20, 12, 'All workbenches. Warn means denied, critical means a person must look.', '{{severity}}'),
     series('Allowed vs denied', `sum by (decision) (count_over_time(${ALL} [$__auto]))`, 12, 4, 12, undefined, '{{decision}}'),
-    series('Decisions by workbench', `sum by (lab) (count_over_time({service_name=~"0trust-.*|zerotrust-lab-.*|agent-federated-identity"} |= "afi.event/v1" | json [$__auto]))`, 0, 12, 12, 'Each workbench writes the same event schema. Only workbenches that export events appear.', '{{lab}}'),
+    series('Decisions by workbench', `sum by (lab) (count_over_time({service_name=~"${PLATFORM_SERVICES}"} |= "afi.event/v1" | json [$__auto]))`, 0, 12, 12, 'Each workbench writes the same event schema. Only workbenches that export events appear.', '{{lab}}'),
     series('Visits per workbench', `sum by (lab) (count_over_time(${ROUTER} | event="lease.started" [$__auto]))`, 12, 12, 12, undefined, '{{lab}}')
   ], 'One page for leadership. Click a role in the links above for detail.');
 
