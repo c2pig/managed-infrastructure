@@ -26,4 +26,6 @@ provider "msgraph" {
   tenant_id     = var.tenant_id
   client_id     = azuread_application.userflow_admin.client_id
   client_secret = azuread_application_password.userflow_admin.value
+  # Authenticate with this app's Terraform-generated secret, not the job-wide ARM_USE_OIDC used by azuread.
+  use_oidc = false
 }
