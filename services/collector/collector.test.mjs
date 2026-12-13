@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { collect } from './src/collect.mjs';
-import { normalizeEntraEvent } from './src/entra.mjs';
+import { entraAccessToken, normalizeEntraEvent } from './src/entra.mjs';
 import { buildPayload } from './src/otlp.mjs';
 import { handleCollect, handleProcess } from './src/server.mjs';
 
@@ -83,5 +83,36 @@ describe('collector', () => {
     assert.equal(await handleProcess({}, { message: { data } }, { exportLogs: async (_e, r) => r.length }), 100);
     await assert.rejects(() => handleProcess({}, {}, {}), (e) => e.status === 400);
     await assert.rejects(() => handleCollect({}, { collect: async () => [] }), /PUBSUB_TOPIC/);
+  });
+});
+
+describe('entraAccessToken', () => {
+  const base = { ENTRA_TENANT_ID: 't', ENTRA_CLIENT_ID: 'c' };
+  const calls = [];
+  const mk = ({ metadataOk = true, assertionOk = true, secretOk = true } = {}) => async (url, init) => {
+    calls.push(url);
+    if (url.includes('metadata.google.internal')) return metadataOk ? new Response('google.jwt') : new Response('no', { status: 404 });
+    const body = String(init?.body ?? '');
+    if (body.includes('client_assertion=google.jwt')) return assertionOk ? Response.json({ access_token: 'via-assertion' }) : new Response('no', { status: 401 });
+    if (body.includes('client_secret=s')) return secretOk ? Response.json({ access_token: 'via-secret' }) : new Response('no', { status: 401 });
+    throw new Error('unexpected ' + url);
+  };
+
+  it('uses the Google ID token as client_assertion when available, without sending the secret', async () => {
+    calls.length = 0;
+    assert.equal(await entraAccessToken({ ...base, ENTRA_CLIENT_SECRET: 's' }, mk()), 'via-assertion');
+    assert.equal(calls.filter((u) => u.includes('login.microsoftonline.com')).length, 1);
+  });
+
+  it('falls back to the secret when the metadata server or Entra rejects the assertion', async () => {
+    assert.equal(await entraAccessToken({ ...base, ENTRA_CLIENT_SECRET: 's' }, mk({ metadataOk: false })), 'via-secret');
+    assert.equal(await entraAccessToken({ ...base, ENTRA_CLIENT_SECRET: 's' }, mk({ assertionOk: false })), 'via-secret');
+  });
+
+  it('fails without a fallback secret, and ENTRA_ASSERTION=off skips the assertion path', async () => {
+    await assert.rejects(entraAccessToken(base, mk({ assertionOk: false })), /HTTP 401/);
+    calls.length = 0;
+    assert.equal(await entraAccessToken({ ...base, ENTRA_CLIENT_SECRET: 's', ENTRA_ASSERTION: 'off' }, mk()), 'via-secret');
+    assert.equal(calls.some((u) => u.includes('metadata.google.internal')), false);
   });
 });
