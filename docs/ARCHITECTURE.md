@@ -103,6 +103,8 @@ Entra applications stack: the `azuread` provider authenticates in CI through a G
 
 Telemetry collector Entra access: the collector first presents the Cloud Run service account's Google ID token (audience `api://AzureADTokenExchange`) as a `client_assertion` to the `0trust-signin-reader` federated credential, and falls back to `ENTRA_CLIENT_SECRET` only if that exchange fails. Set `ENTRA_ASSERTION=off` to force the secret.
 
+Telemetry collector Okta access: the collector builds a `private_key_jwt` assertion signed by Cloud KMS (`kr-telemetry-collector/okta-collector-jwt`, RS256, `roles/cloudkms.signerVerifier` on `sa-collector`) and exchanges it at `/oauth2/v1/token` for a short-lived `okta.logs.read` token, falling back to `SSWS OKTA_API_TOKEN` only if configured and the exchange fails. Set `OKTA_ASSERTION=off` to force the fallback token.
+
 Foundation: `sa-tf-managed-infra` also holds `roles/artifactregistry.writer` on the `zerotrust-labs` repository so `deploy-collector.yml` can push the collector image (repository-scoped, no project-wide role).
 
 Collector stack: `sa-tf-managed-infra` holds `roles/run.developer` on the `zerotrust-collector` service and `roles/iam.serviceAccountUser` on `sa-collector` only, so `deploy-collector.yml` can update the image.

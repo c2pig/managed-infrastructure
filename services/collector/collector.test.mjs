@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { collect } from './src/collect.mjs';
 import { entraAccessToken, normalizeEntraEvent } from './src/entra.mjs';
+import { oktaAuthHeader } from './src/signin-poller.mjs';
 import { buildPayload } from './src/otlp.mjs';
 import { handleCollect, handleProcess } from './src/server.mjs';
 
@@ -114,5 +115,49 @@ describe('entraAccessToken', () => {
     calls.length = 0;
     assert.equal(await entraAccessToken({ ...base, ENTRA_CLIENT_SECRET: 's', ENTRA_ASSERTION: 'off' }, mk()), 'via-secret');
     assert.equal(calls.some((u) => u.includes('metadata.google.internal')), false);
+  });
+});
+
+describe('oktaAuthHeader', () => {
+  const base = { OKTA_ORG_URL: 'https://x.okta.com', OKTA_CLIENT_ID: '0oa123', OKTA_KMS_KEY_VERSION: 'projects/p/locations/l/keyRings/r/cryptoKeys/k/cryptoKeyVersions/1', OKTA_KMS_KEY_ID: 'v1' };
+  const mk = ({ metaOk = true, kmsOk = true, tokenOk = true } = {}) => {
+    const calls = [];
+    const fetchImpl = async (url, init) => {
+      calls.push({ url, init });
+      if (url.includes('metadata.google.internal')) return metaOk ? Response.json({ access_token: 'g-tok' }) : new Response('no', { status: 404 });
+      if (url.includes(':asymmetricSign')) return kmsOk ? Response.json({ signature: Buffer.from('sig-bytes').toString('base64') }) : new Response('no', { status: 403 });
+      if (url.endsWith('/oauth2/v1/token')) {
+        const body = String(init?.body ?? '');
+        assert.match(body, /scope=okta\.logs\.read/);
+        assert.match(body, /client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer/);
+        const assertion = new URLSearchParams(body).get('client_assertion');
+        const [h, p] = assertion.split('.').slice(0, 2).map((s) => JSON.parse(Buffer.from(s, 'base64url').toString('utf8')));
+        assert.deepEqual(h, { alg: 'RS256', typ: 'JWT', kid: 'v1' });
+        assert.equal(p.iss, '0oa123');
+        assert.equal(p.sub, '0oa123');
+        assert.equal(p.aud, 'https://x.okta.com/oauth2/v1/token');
+        return tokenOk ? Response.json({ access_token: 'okta-bearer' }) : new Response('no', { status: 401 });
+      }
+      throw new Error('unexpected ' + url);
+    };
+    return { calls, fetchImpl };
+  };
+
+  it('signs a client_assertion via Cloud KMS and exchanges it for an Okta Bearer token', async () => {
+    const { calls, fetchImpl } = mk();
+    assert.equal(await oktaAuthHeader({ ...base, OKTA_API_TOKEN: 'ssws-fallback' }, fetchImpl, 1_700_000_000_000), 'Bearer okta-bearer');
+    assert.equal(calls.some((c) => c.url.includes(':asymmetricSign')), true);
+  });
+
+  it('falls back to SSWS OKTA_API_TOKEN when KMS or Okta token exchange fails', async () => {
+    assert.equal(await oktaAuthHeader({ ...base, OKTA_API_TOKEN: 'ssws-fallback' }, mk({ kmsOk: false }).fetchImpl), 'SSWS ssws-fallback');
+    assert.equal(await oktaAuthHeader({ ...base, OKTA_API_TOKEN: 'ssws-fallback' }, mk({ tokenOk: false }).fetchImpl), 'SSWS ssws-fallback');
+  });
+
+  it('fails without fallback token and honors OKTA_ASSERTION=off', async () => {
+    await assert.rejects(oktaAuthHeader(base, mk({ tokenOk: false }).fetchImpl), /Okta token HTTP 401/);
+    const { calls, fetchImpl } = mk();
+    assert.equal(await oktaAuthHeader({ ...base, OKTA_API_TOKEN: 'ssws-fallback', OKTA_ASSERTION: 'off' }, fetchImpl), 'SSWS ssws-fallback');
+    assert.equal(calls.length, 0);
   });
 });

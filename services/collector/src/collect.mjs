@@ -1,4 +1,4 @@
-import { pollAccess, pollOkta } from './signin-poller.mjs';
+import { isOktaConfigured, pollAccess, pollOkta } from './signin-poller.mjs';
 import { pollEntra } from './entra.mjs';
 import { costKpis, servicenowKpi } from './kpis.mjs';
 
@@ -17,7 +17,7 @@ export async function collect(env, fetchImpl = fetch, now = Date.now()) {
 
   const sources = [
     ['cloudflare_access', Boolean(env.CF_ACCOUNT_ID && env.CF_ACCESS_AUDIT_TOKEN), true, async () => (await pollAccess(env, since, until, fetchImpl)).map(signinRecord)],
-    ['okta', Boolean(env.OKTA_ORG_URL && env.OKTA_API_TOKEN), true, async () => (await pollOkta(env, since, until, fetchImpl)).map(signinRecord)],
+    ['okta', isOktaConfigured(env), true, async () => (await pollOkta(env, since, until, fetchImpl)).map(signinRecord)],
     ['entra', Boolean(env.ENTRA_TENANT_ID && env.ENTRA_CLIENT_ID && (env.ENTRA_CLIENT_SECRET || env.ENTRA_ASSERTION === 'on')), true, async () => (await pollEntra(env, since, fetchImpl)).map(signinRecord)],
     ['billing', Boolean(env.GCP_PROJECT_ID), false, () => costKpis(env, fetchImpl, now)],
     ['servicenow', Boolean(env.SERVICENOW_READER_CREDENTIALS && env.SERVICENOW_INSTANCE_URL && env.GCP_PROJECT_ID), false, () => servicenowKpi(env, fetchImpl, now)]
