@@ -360,6 +360,15 @@ resource "google_artifact_registry_repository_iam_member" "lab_deployer_ar_write
   member     = "serviceAccount:${google_service_account.lab_deployer[each.key].email}"
 }
 
+# The collector deploy workflow (deploy-collector.yml) pushes its image as sa-tf-managed-infra.
+resource "google_artifact_registry_repository_iam_member" "infra_tf_deployer_ar_writer" {
+  project    = local.project_id
+  location   = google_artifact_registry_repository.labs.location
+  repository = google_artifact_registry_repository.labs.name
+  role       = "roles/artifactregistry.writer"
+  member     = "serviceAccount:${google_service_account.infra_tf_deployer.email}"
+}
+
 resource "google_storage_bucket_iam_member" "lab_deployer_tfstate_object_admin" {
   for_each = local.lab_repo_slugs
 
