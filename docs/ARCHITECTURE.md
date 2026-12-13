@@ -101,7 +101,7 @@ Agent Platform stack: the extension mode (`enforce` or `dry-run`) is declared in
 
 Entra applications stack: the `azuread` provider authenticates in CI through a GitHub OIDC federated credential on `0trust-terraform-ci` (no stored client secret on the plan job), while the `msgraph` provider keeps `use_oidc = false` and uses the client secret Terraform generates for `0trust-entra-userflow-admin`.
 
-Telemetry collector Entra access: the collector first presents the Cloud Run service account's Google ID token (audience `api://AzureADTokenExchange`) as a `client_assertion` to the `0trust-signin-reader` federated credential, and falls back to `ENTRA_CLIENT_SECRET` only if that exchange fails. Set `ENTRA_ASSERTION=off` to force the secret.
+Telemetry collector Entra access: the collector first presents the Cloud Run service account's Google ID token (audience `api://AzureADTokenExchange`) as a `client_assertion` to the `0trust-signin-reader` federated credential, and the service runs with `ENTRA_ASSERTION=on` and no stored Entra secret (`entra-signin-reader-secret` is retired). The code still falls back to `ENTRA_CLIENT_SECRET` if one is ever configured.
 
 Foundation: `sa-tf-managed-infra` also holds `roles/artifactregistry.writer` on the `zerotrust-labs` repository so `deploy-collector.yml` can push the collector image (repository-scoped, no project-wide role).
 
