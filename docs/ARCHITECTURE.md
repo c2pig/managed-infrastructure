@@ -74,6 +74,10 @@ flowchart TB
 
 Dashboard and alert generators live in `grafana/` (moved from `c2pig/0trust.dev` `infra/grafana`). Workflow `.github/workflows/grafana.yml` tests them on PRs, upserts via the Grafana API on merge to `main` (phase 1) and runs a nightly `terraform plan` of `stacks/envs/prod/grafana` as drift detection (phase 2). The token is read from Secret Manager `grafana-sa-token` through keyless WIF (`sa-tf-managed-infra`, accessor binding in foundation); no GitHub secret holds it. Repo variable `GRAFANA_URL` is required.
 
+## Telemetry Collector (`services/collector/`, `stacks/envs/prod/gcp/telemetry-collector`)
+
+The telemetry collector service (`services/collector/`, moved from `c2pig/0trust.dev`) runs on Cloud Run (`zerotrust-collector`) and is tested on PRs and deployed on `main` by `.github/workflows/deploy-collector.yml`.
+
 ## Agent Platform (shared egress governance)
 
 `stacks/envs/prod/gcp/agent-platform/` owns one egress Agent Gateway (`agent-egress-gw`), its IAP authorization extension and policy, and the reconcile scripts. Workbenches own their agent (Agent Runtime engine) and MCP endpoint and declare them, with a short prefix, in `agents.json`. Registry entries and a per-agent access policy are created per workbench; the gateway allows an agent to reach only its own registered destinations plus the runtime's Google hosts. It is scripted because the Agent Gateway resource exists only in `google-nightly`. Setup and run order: that stack's README.
