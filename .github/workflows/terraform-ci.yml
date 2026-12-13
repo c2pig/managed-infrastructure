@@ -73,9 +73,12 @@ jobs:
             stacks/global/okta/platform
             stacks/showcase/cross-cloud-agent-identity
             modules/cloud-run-lab
+            modules/cloud-run-service
             modules/cloudflare-pages-lab
             modules/entra-external-ciam
             modules/aws-gcp-oidc-trust
+            modules/kms-signer
+            modules/firestore-ttl
           )
           failed=()
           for d in "${dirs[@]}"; do
