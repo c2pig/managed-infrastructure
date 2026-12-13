@@ -56,6 +56,7 @@
       "id": "ai-secops",
       "prefix": "wb6",
       "base_url": "https://zerotrust-lab-ai-secops-cgiulaam4q-uc.a.run.app",
+      "engine": "projects/157608776247/locations/us-central1/reasoningEngines/3695635327449300992",
       "entries": [
         {
           "suffix": "mcp",
