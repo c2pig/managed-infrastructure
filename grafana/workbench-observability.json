@@ -1,0 +1,124 @@
+[
+  {
+    "id": "agentic-ai",
+    "number": 1,
+    "uid": "0trust-wb-agentic-ai",
+    "dashboardTitle": "Agentic AI and MCP security gateway",
+    "serviceRegex": "zerotrust-lab-agentic-ai|zerotrust-mcp-gateway",
+    "topologyTitle": "Sales Operations",
+    "topologyServiceRegex": "zerotrust-lab-agentic-ai.*|zerotrust-mcp-.*",
+    "controlsMode": "generic",
+    "agentKind": "gateway",
+    "contentCapture": true,
+    "contentService": "zerotrust-lab-agentic-ai"
+  },
+  {
+    "id": "workforce-identity",
+    "number": 2,
+    "uid": "0trust-wb-workforce-identity",
+    "dashboardTitle": "Workforce identity",
+    "serviceRegex": "zerotrust-lab-workforce-identity",
+    "topologyTitle": "IT and Identity",
+    "topologyServiceRegex": "zerotrust-lab-workforce-identity.*",
+    "controlsMode": "custom",
+    "controls": [
+      {
+        "title": "JIT tokens minted",
+        "filter": "reason_code=\"JIT_TOKEN_MINTED\"",
+        "description": "Short-lived access granted just in time."
+      },
+      {
+        "title": "JIT requests waiting for approval",
+        "filter": "reason_code=~\"JIT_REQUEST_PENDING|JIT_APPROVAL_REQUIRED\"",
+        "description": "Requests that need a person."
+      },
+      {
+        "title": "Sessions revoked (CAEP)",
+        "filter": "reason_code=\"CAEP_SET_ISSUED\"",
+        "description": "Continuous access evaluation events issued."
+      },
+      {
+        "title": "Denied actions",
+        "filter": "decision=\"deny\"",
+        "description": "Actions the identity controls refused."
+      }
+    ]
+  },
+  {
+    "id": "devsecops-supply-chain",
+    "number": 3,
+    "uid": "0trust-wb-devsecops-supply-chain",
+    "dashboardTitle": "DevSecOps and supply chain",
+    "serviceRegex": "zerotrust-lab-devsecops",
+    "topologyTitle": "Engineering",
+    "topologyServiceRegex": "zerotrust-lab-devsecops.*",
+    "controlsMode": "custom",
+    "controls": [
+      {
+        "title": "GRC sign-offs",
+        "filter": "reason_code=\"SIGNED_OFF\"",
+        "description": "Controls signed off through the gate."
+      },
+      {
+        "title": "Evidence drift blocked",
+        "filter": "reason_code=\"EVIDENCE_DRIFT_MISMATCH\"",
+        "description": "Sign-off refused because evidence changed."
+      },
+      {
+        "title": "Admissions denied",
+        "filter": "type=\"admission.decided\" | decision=\"deny\"",
+        "description": "Pull requests the admission policy refused."
+      },
+      {
+        "title": "Posture changes",
+        "filter": "type=\"posture.changed\"",
+        "description": "Cloud posture drift events."
+      }
+    ]
+  },
+  {
+    "id": "sase-data-secops",
+    "number": 4,
+    "uid": "0trust-wb-sase-data-secops",
+    "dashboardTitle": "SASE, data security and SecOps",
+    "serviceRegex": "zerotrust-lab-sase-data-secops",
+    "topologyTitle": "Security Operations",
+    "topologyServiceRegex": "zerotrust-lab-sase-data-secops.*",
+    "controlsMode": "custom",
+    "controls": [
+      {
+        "title": "Secrets caught by DLP",
+        "filter": "reason_code=\"DLP_SECRET_DETECTED\"",
+        "description": "Findings stopped before leaving."
+      },
+      {
+        "title": "Awaiting data protection officer",
+        "filter": "reason_code=\"PENDING_DPO\"",
+        "description": "Requests held for approval."
+      },
+      {
+        "title": "Denied decisions",
+        "filter": "decision=\"deny\"",
+        "description": "Actions refused by the data and SecOps controls."
+      },
+      {
+        "title": "Decisions",
+        "filter": "type=~\".+\"",
+        "description": "All decisions from this workbench."
+      }
+    ]
+  },
+  {
+    "id": "agent-federated-identity",
+    "number": 5,
+    "uid": "0trust-wb-agent-federated-identity",
+    "dashboardTitle": "Agent federated identity (procure to pay)",
+    "serviceRegex": "zerotrust-lab-agent-p2p",
+    "topologyTitle": "Finance",
+    "topologyServiceRegex": "zerotrust-lab-agent-p2p.*",
+    "controlsMode": "wb5",
+    "agentKind": "engine",
+    "contentCapture": true,
+    "contentService": "zerotrust-lab-agent-p2p"
+  }
+]

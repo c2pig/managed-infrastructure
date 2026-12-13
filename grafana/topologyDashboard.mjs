@@ -6,19 +6,21 @@
  *      the collector's sign-in records (edge.signin) and the router's edge signals.
  * Ops telemetry only, never audit evidence.
  */
+import { readFileSync } from 'node:fs';
+
 const LOKI = { type: 'loki', uid: 'grafanacloud-logs' };
 const TEMPO = { type: 'tempo', uid: 'grafanacloud-traces' };
 const PROM = { type: 'prometheus', uid: 'grafanacloud-prom' };
 const SIGNIN = '{service_name=~"0trust-signin-poller|0trust-collector"} |= "event_id" | json';
 
-/** One map per workbench. service = service.name in Tempo (see workbenchDashboards.mjs). */
-const WB_MAPS = [
-  { n: 1, title: 'Sales Operations', service: 'zerotrust-lab-agentic-ai.*|zerotrust-mcp-.*' },
-  { n: 2, title: 'IT and Identity', service: 'zerotrust-lab-workforce-identity.*' },
-  { n: 3, title: 'Engineering', service: 'zerotrust-lab-devsecops.*' },
-  { n: 4, title: 'Security Operations', service: 'zerotrust-lab-sase-data-secops.*' },
-  { n: 5, title: 'Finance', service: 'zerotrust-lab-agent-p2p.*' }
-];
+const CATALOG = JSON.parse(readFileSync(new URL('./workbench-observability.json', import.meta.url), 'utf8'));
+
+/** One map per workbench. service = service.name in Tempo (from WORKBENCH_CATALOG observability). */
+const WB_MAPS = CATALOG.map((w) => ({
+  n: w.number,
+  title: w.topologyTitle,
+  service: w.topologyServiceRegex
+}));
 
 /** Selector body for one workbench: the router's edge into this lab, the lab and its modules, and what they call. Other labs are excluded. */
 const wbSelector = (w) => {
