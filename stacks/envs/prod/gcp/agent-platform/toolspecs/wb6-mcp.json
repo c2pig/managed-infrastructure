@@ -64,7 +64,7 @@
         },
         "required": ["sessionId"]
       },
-      "annotations": { "title": "Propose HITL playbook action", "readOnlyHint": false, "hitlMode": "ALWAYS_CONFIRM" }
+      "annotations": { "title": "Propose HITL playbook action", "readOnlyHint": false }
     },
     {
       "name": "lookup_playbook",
