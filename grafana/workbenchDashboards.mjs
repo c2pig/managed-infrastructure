@@ -6,25 +6,33 @@
  *   Row 3 Controls    workbench-specific panels
  *   Row 4 Evidence    event log and slowest traces
  */
+import { readFileSync } from 'node:fs';
 import { kit, resetPanelIds } from './roleDashboards.mjs';
 
 const { LOKI, ROUTER, ROUTER_LINE, stat, series, prom, logs, traces } = kit;
 
+const CATALOG = JSON.parse(readFileSync(new URL('./workbench-observability.json', import.meta.url), 'utf8'));
+
 /** slug = route and router lab name; service = Cloud Run service name in Loki. */
-export const WORKBENCHES = [
-  { uid: '0trust-wb-agentic-ai', n: 1, title: 'Agentic AI and MCP security gateway', slug: 'agentic-ai', service: 'zerotrust-lab-agentic-ai|zerotrust-mcp-gateway', controls: 'generic', agent: 'gateway' },
-  { uid: '0trust-wb-workforce-identity', n: 2, title: 'Workforce identity', slug: 'workforce-identity', service: 'zerotrust-lab-workforce-identity', controls: 'wb2' },
-  { uid: '0trust-wb-devsecops-supply-chain', n: 3, title: 'DevSecOps and supply chain', slug: 'devsecops-supply-chain', service: 'zerotrust-lab-devsecops', controls: 'wb3' },
-  { uid: '0trust-wb-sase-data-secops', n: 4, title: 'SASE, data security and SecOps', slug: 'sase-data-secops', service: 'zerotrust-lab-sase-data-secops', controls: 'wb4' },
-  { uid: '0trust-wb-agent-federated-identity', n: 5, title: 'Agent federated identity (procure to pay)', slug: 'agent-federated-identity', service: 'zerotrust-lab-agent-p2p', controls: 'wb5', agent: 'engine' }
-];
+export const WORKBENCHES = CATALOG.map((w) => ({
+  uid: w.uid,
+  n: w.number,
+  title: w.dashboardTitle,
+  slug: w.id,
+  service: w.serviceRegex,
+  controlsMode: w.controlsMode,
+  controls: w.controls ?? [],
+  agent: w.agentKind,
+  contentCapture: Boolean(w.contentCapture),
+  contentService: w.contentService ?? ''
+}));
 
 const sel = (w) => (w.service.includes('|') ? `{service_name=~"${w.service}"}` : `{service_name="${w.service}"}`);
 const events = (w) => `${sel(w)} |= "afi.event/v1" | json`;
 const spans = (w) => `span_name=~".*/api/${w.slug}/.*"`;
 
 function controlsRow(w, y) {
-  if (w.controls === 'wb5') {
+  if (w.controlsMode === 'wb5') {
     const e = events(w);
     return [
       stat('Approvals granted', `sum(count_over_time(${e} | type="approval.granted" [$__range]))`, 0, y, { description: 'Counts only. The signed ledger is the evidence of record.' }),
@@ -36,29 +44,9 @@ function controlsRow(w, y) {
     ];
   }
   const e = events(w);
-  const specific = {
-    wb2: [
-      ['JIT tokens minted', 'reason_code="JIT_TOKEN_MINTED"', 'Short-lived access granted just in time.'],
-      ['JIT requests waiting for approval', 'reason_code=~"JIT_REQUEST_PENDING|JIT_APPROVAL_REQUIRED"', 'Requests that need a person.'],
-      ['Sessions revoked (CAEP)', 'reason_code="CAEP_SET_ISSUED"', 'Continuous access evaluation events issued.'],
-      ['Denied actions', 'decision="deny"', 'Actions the identity controls refused.']
-    ],
-    wb3: [
-      ['GRC sign-offs', 'reason_code="SIGNED_OFF"', 'Controls signed off through the gate.'],
-      ['Evidence drift blocked', 'reason_code="EVIDENCE_DRIFT_MISMATCH"', 'Sign-off refused because evidence changed.'],
-      ['Admissions denied', 'type="admission.decided" | decision="deny"', 'Pull requests the admission policy refused.'],
-      ['Posture changes', 'type="posture.changed"', 'Cloud posture drift events.']
-    ],
-    wb4: [
-      ['Secrets caught by DLP', 'reason_code="DLP_SECRET_DETECTED"', 'Findings stopped before leaving.'],
-      ['Awaiting data protection officer', 'reason_code="PENDING_DPO"', 'Requests held for approval.'],
-      ['Denied decisions', 'decision="deny"', 'Actions refused by the data and SecOps controls.'],
-      ['Decisions', 'type=~".+"', 'All decisions from this workbench.']
-    ]
-  }[w.controls];
-  if (specific) {
+  if (w.controlsMode === 'custom' && w.controls.length > 0) {
     return [
-      ...specific.map(([title, f, d], i) => stat(title, `sum(count_over_time(${e} | ${f} [$__range]))`, i * 6, y, { description: d })),
+      ...w.controls.map((c, i) => stat(c.title, `sum(count_over_time(${e} | ${c.filter} [$__range]))`, i * 6, y, { description: c.description })),
       series('Decisions by action (top 5)', `topk(5, sum by (action) (count_over_time(${e} [$__auto])))`, 0, y + 4, 12, 'What visitors asked this workbench to do.', '{{action}}'),
       series('Decisions by reason (top 5)', `topk(5, sum by (reason_code) (count_over_time(${e} [$__auto])))`, 12, y + 4, 12, undefined, '{{reason_code}}')
     ];
@@ -127,7 +115,8 @@ export function buildWorkbenchDashboards() {
 /** Prompts and responses (agent.content/v1). Lives in its own folder that only admins can open: it holds text as visitors typed it. */
 export function buildAgentContentDashboard() {
   resetPanelIds();
-  const c = '{service_name=~"zerotrust-lab-agentic-ai|zerotrust-lab-agent-p2p"} |= "agent.content/v1" | json';
+  const contentServices = WORKBENCHES.filter((w) => w.contentCapture && w.contentService).map((w) => w.contentService).join('|');
+  const c = `{service_name=~"${contentServices}"} |= "agent.content/v1" | json`;
   const panels = [
     stat('Agent conversations', `sum(count_over_time(${c} [$__range]))`, 0, 0, { description: 'One record per agent invoke with prompt, response and tool result.' }),
     stat('Blocked conversations', `sum(count_over_time(${c} | decision="deny" [$__range]))`, 6, 0, { color: 'orange', thresholds: [{ color: 'green', value: null }, { color: 'orange', value: 1 }] }),

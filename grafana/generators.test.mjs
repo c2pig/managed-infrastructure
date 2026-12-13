@@ -33,3 +33,23 @@ test('topology dashboard has the service map, operations table and no overlappin
     assert.equal(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h, false);
   }
 });
+
+test('golden: contract-driven dashboards match pre-refactor SHA-256 snapshots', async () => {
+  const { createHash } = await import('node:crypto');
+  const expected = {
+    '0trust-wb-agentic-ai': '847af0f1385b9044ee63b93b475397e7d442bae1cb5480dad787294d512e6220',
+    '0trust-wb-workforce-identity': '4a05e44edca99c9f1c22606fcc2169109ff86cbfbe783d21ce6fec1648b75b3f',
+    '0trust-wb-devsecops-supply-chain': 'c3e462f1cdd45f4b37f2aea35548e73b996acf36c809c9f9360613d39f1c5563',
+    '0trust-wb-sase-data-secops': 'cdd570af559557a95951eac726697b7cbffe17b606a04565bf904f894a94f547',
+    '0trust-wb-agent-federated-identity': '4f0a2a58d7cf2ccc5ea38445e3d74cc5ab9d3aacee14c68c7ddefe27cd65f715',
+    '0trust-service-topology': '690c54affab379f987faaa3daa23a44b0d521f335a278e56123447b8b60a109e',
+    '0trust-agent-content': 'f1d9c73180a0811315218d2684cdefd9e8c8dac45f2b074e1ca6f3fe8fce1d58'
+  };
+  const { dashboards } = buildAll();
+  for (const [uid, hash] of Object.entries(expected)) {
+    const found = dashboards.find((x) => x.d.uid === uid);
+    assert.ok(found, `missing ${uid}`);
+    const actual = createHash('sha256').update(JSON.stringify(found.d)).digest('hex');
+    assert.equal(actual, hash, `golden hash mismatch for ${uid}`);
+  }
+});
