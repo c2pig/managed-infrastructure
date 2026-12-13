@@ -178,6 +178,26 @@ resource "google_cloud_run_v2_service" "collector" {
   depends_on = [google_project_service.apis, google_secret_manager_secret_iam_member.read]
 }
 
+# deploy-collector.yml (sa-tf-managed-infra) updates only this service's image: run.developer scoped to the
+# service, plus actAs on the collector's runtime service account. No project-wide role.
+locals {
+  infra_tf_deployer = "serviceAccount:sa-tf-managed-infra@${local.project_id}.iam.gserviceaccount.com"
+}
+
+resource "google_cloud_run_v2_service_iam_member" "deployer" {
+  project  = local.project_id
+  location = var.gcp_region
+  name     = google_cloud_run_v2_service.collector.name
+  role     = "roles/run.developer"
+  member   = local.infra_tf_deployer
+}
+
+resource "google_service_account_iam_member" "deployer_act_as_collector" {
+  service_account_id = google_service_account.collector.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = local.infra_tf_deployer
+}
+
 resource "google_cloud_run_v2_service_iam_member" "invoker" {
   project  = local.project_id
   location = var.gcp_region
