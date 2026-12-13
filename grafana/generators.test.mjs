@@ -21,12 +21,12 @@ test('topology dashboard has the service map, operations table and no overlappin
   const d = buildTopologyDashboard();
   assert.ok(d.panels.some((p) => p.type === 'nodeGraph'));
   const wbVar = d.templating.list.find((v) => v.name === 'workbench');
-  assert.equal(wbVar.options.length, 6, 'workbench selector');
+  assert.equal(wbVar.options.length, 7, 'workbench selector');
   // Grafana re-parses `query` by splitting on commas and colons, so values must not contain them (or quotes)
-  assert.equal(wbVar.query.split(', ').length, 6, 'query splits into exactly 6 entries');
+  assert.equal(wbVar.query.split(', ').length, 7, 'query splits into exactly 7 entries');
   for (const o of wbVar.options) assert.ok(!/[,:"=~!]/.test(o.value), `value is clean: ${o.value}`);
   assert.ok(d.panels.some((p) => p.type === 'table' && /Operations/.test(p.title)));
-  assert.equal(d.panels.filter((p) => p.type === 'nodeGraph').length, 6, 'overview plus one map per workbench');
+  assert.equal(d.panels.filter((p) => p.type === 'nodeGraph').length, 7, 'overview plus one map per workbench');
   const g = d.panels.map((p) => p.gridPos);
   for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
     const a = g[i], b = g[j];
@@ -42,8 +42,9 @@ test('golden: contract-driven dashboards match pre-refactor SHA-256 snapshots', 
     '0trust-wb-devsecops-supply-chain': 'c3e462f1cdd45f4b37f2aea35548e73b996acf36c809c9f9360613d39f1c5563',
     '0trust-wb-sase-data-secops': 'cdd570af559557a95951eac726697b7cbffe17b606a04565bf904f894a94f547',
     '0trust-wb-agent-federated-identity': '4f0a2a58d7cf2ccc5ea38445e3d74cc5ab9d3aacee14c68c7ddefe27cd65f715',
-    '0trust-service-topology': '690c54affab379f987faaa3daa23a44b0d521f335a278e56123447b8b60a109e',
-    '0trust-agent-content': 'f1d9c73180a0811315218d2684cdefd9e8c8dac45f2b074e1ca6f3fe8fce1d58'
+    '0trust-wb-ai-secops': '7db2c95c677243280daf79c054041e7c49905cc2b60c88cf90cea55cc270976d',
+    '0trust-service-topology': 'b52f8abea8b75d9377116c711603925f789925f7fea4a9874c17963bcf75d2eb',
+    '0trust-agent-content': '88b1419b3b52eafe498869e488e1153483581fbd45bbd66fc055408d5c9c63fc'
   };
   const { dashboards } = buildAll();
   for (const [uid, hash] of Object.entries(expected)) {

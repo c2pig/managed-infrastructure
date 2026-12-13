@@ -51,6 +51,29 @@
           "kind": "http"
         }
       ]
+    },
+    {
+      "id": "ai-secops",
+      "prefix": "wb6",
+      "base_url": "https://zerotrust-lab-ai-secops-cgiulaam4q-uc.a.run.app",
+      "entries": [
+        {
+          "suffix": "mcp",
+          "path": "/agent-api/mcp",
+          "kind": "mcp",
+          "toolspec": "toolspecs/wb6-mcp.json"
+        },
+        {
+          "suffix": "exchange",
+          "path": "/agent-api/exchange",
+          "kind": "http"
+        },
+        {
+          "suffix": "origin",
+          "path": "",
+          "kind": "http"
+        }
+      ]
     }
   ]
 }
