@@ -62,6 +62,9 @@ resource "google_project" "this" {
 
   lifecycle {
     prevent_destroy = true
+    # A shell without TF_VAR_gcp_billing_account_id would plan to unlink billing.
+    # Link or move billing deliberately, outside a routine apply.
+    ignore_changes = [billing_account]
   }
 }
 
@@ -260,13 +263,16 @@ resource "google_secret_manager_secret" "shells" {
   ]
 }
 
-# 4b. Optional write-only version for grafana-otlp-auth-header (zero plaintext in terraform.tfstate)
-resource "google_secret_manager_secret_version" "grafana_otlp_auth_header" {
-  count = var.grafana_otlp_auth_header_version > 0 ? 1 : 0
+# 4b. grafana-otlp-auth-header versions are no longer managed by Terraform. A plain
+# apply from a workstation without the write-only variables used to plan a destroy of
+# the live version. Add new versions out of band (gcloud secrets versions add); the
+# removed block forgets any existing version in state without destroying it.
+removed {
+  from = google_secret_manager_secret_version.grafana_otlp_auth_header
 
-  secret                 = google_secret_manager_secret.shells["grafana-otlp-auth-header"].id
-  secret_data_wo         = var.grafana_otlp_auth_header
-  secret_data_wo_version = var.grafana_otlp_auth_header_version
+  lifecycle {
+    destroy = false
+  }
 }
 
 # 5. GitHub Actions Workload Identity Federation (OIDC -> GCP) + Per-Repo Least-Privilege Deployer SAs

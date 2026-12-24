@@ -37,10 +37,10 @@ resource "okta_idp_oidc" "entra_security_pass" {
   account_link_action = "AUTO"
 
   lifecycle {
-    precondition {
-      condition     = var.entra_okta_federation_client_secret != ""
-      error_message = "Set TF_VAR_entra_okta_federation_client_secret (secrets.ENTRA_OKTA_FEDERATION_CLIENT_SECRET) — plaintext remote_state secret outputs have been removed."
-    }
+    # The secret is only used at creation. A CI secret that is stale or empty must not
+    # overwrite the live IdP secret. To rotate it on purpose, run a targeted apply with
+    # -replace=okta_idp_oidc.entra_security_pass and the new TF_VAR value.
+    ignore_changes = [client_secret]
   }
 }
 

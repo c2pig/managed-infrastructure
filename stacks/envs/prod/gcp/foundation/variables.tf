@@ -133,7 +133,7 @@ variable "artifact_registry_keep_count" {
 variable "grafana_otlp_auth_header_version" {
   type        = number
   default     = 0
-  description = "Write-only version counter for grafana-otlp-auth-header. Set >= 1 (e.g. TF_VAR_grafana_otlp_auth_header_version=1) and pass TF_VAR_grafana_otlp_auth_header at apply time to provision/rotate without storing the secret in Terraform state."
+  description = "DEPRECATED and unused: grafana-otlp-auth-header versions are added out of band (gcloud secrets versions add). Kept so existing tfvars do not warn."
 
   validation {
     condition     = var.grafana_otlp_auth_header_version >= 0
@@ -146,7 +146,7 @@ variable "grafana_otlp_auth_header" {
   ephemeral   = true
   sensitive   = true
   default     = ""
-  description = "Write-only Grafana Cloud OTLP Authorization header (format: Basic <base64(instanceId:glc_token)>). Supply via TF_VAR_grafana_otlp_auth_header; never stored in state or committed to Git."
+  description = "DEPRECATED and unused: see grafana_otlp_auth_header_version."
 }
 
 variable "telemetry_dataset_location" {
