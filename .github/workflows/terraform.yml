@@ -25,6 +25,11 @@ on:
           - stacks/global/auth0/platform
           - stacks/global/okta/platform
           - stacks/showcase/cross-cloud-agent-identity
+      targets:
+        description: 'Optional: space-separated resource addresses to limit the plan or apply to'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -88,7 +93,13 @@ jobs:
           terraform validate
 
       - name: Terraform Plan
-        run: terraform plan -input=false -no-color
+        env:
+          TF_TARGETS: ${{ inputs.targets }}
+        run: |
+          set -f
+          args=()
+          for t in $TF_TARGETS; do args+=("-target=$t"); done
+          terraform plan -input=false -no-color "${args[@]}"
 
   apply:
     name: Terraform Apply (${{ inputs.stack }})
@@ -145,4 +156,10 @@ jobs:
           terraform validate
 
       - name: Terraform Apply
-        run: terraform apply -auto-approve -input=false -no-color
+        env:
+          TF_TARGETS: ${{ inputs.targets }}
+        run: |
+          set -f
+          args=()
+          for t in $TF_TARGETS; do args+=("-target=$t"); done
+          terraform apply -auto-approve -input=false -no-color "${args[@]}"
