@@ -1,6 +1,6 @@
 # State Backends & GCS Migration Runbook
 
-All active Terraform stacks across `managed-infrastructure`, `0trust.dev`, and the 9 `0trust-lab-*` repositories standardize on **Google Cloud Storage (GCS)** native remote state (`bucket = "0trust-dev-tfstate"`).
+All active Terraform stacks across `managed-infrastructure`, `0trust.dev`, and the workbench repositories standardize on **Google Cloud Storage (GCS)** native remote state (`bucket = "0trust-dev-tfstate"`).
 
 - **Bucket**: `0trust-dev-tfstate` (provisioned by `stacks/envs/prod/gcp/foundation`)
 - **Region & Cost**: Single-region `US-CENTRAL1`, `STANDARD` storage class — stays within GCP's **Always Free** tier (5 GiB/month, `$0/mo`).
@@ -24,19 +24,9 @@ All active Terraform stacks across `managed-infrastructure`, `0trust.dev`, and t
 | `managed-infrastructure/stacks/global/entra/applications` | `0trust-dev-tfstate` | `platform/entra-applications` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/global/auth0/platform` | `0trust-dev-tfstate` | `platform/auth0` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/global/okta/platform` | `0trust-dev-tfstate` | `platform/okta` | `sa-tf-managed-infra` |
-| `managed-infrastructure/stacks/envs/prod/workforce-ciam` | `0trust-dev-tfstate` | `platform/workforce-ciam` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/showcase/cross-cloud-agent-identity` | `0trust-dev-tfstate` | `platform/cross-cloud-agent-identity` | `sa-tf-managed-infra` |
 | `managed-infrastructure/stacks/envs/prod/edge-access` | `0trust-dev-tfstate` | `platform/edge-access` | `sa-tf-managed-infra` |
 | `0trust.dev/infra/terraform` | `0trust-dev-tfstate` | `hub/0trust-dev` | `sa-tf-0trust-dev` |
-| `0trust-lab-workforce-journey/infra/terraform` | `0trust-dev-tfstate` | `labs/workforce-journey` | `sa-deploy-workforce-journey` |
-| `0trust-lab-agentic-transaction/infra/terraform` | `0trust-dev-tfstate` | `labs/agentic-transaction` | `sa-deploy-agentic-transaction` |
-| `0trust-lab-secops-resilience/infra/terraform` | `0trust-dev-tfstate` | `labs/secops-resilience` | `sa-deploy-secops-resilience` |
-| `0trust-lab-devsecops-gatekeeper/infra/terraform` | `0trust-dev-tfstate` | `labs/devsecops-gatekeeper` | `sa-deploy-devsecops-gatekeeper` |
-| `0trust-lab-sase-tunnel/infra/terraform` | `0trust-dev-tfstate` | `labs/sase-tunnel` | `sa-deploy-sase-tunnel` |
-| `0trust-lab-secops-soar/infra/terraform` | `0trust-dev-tfstate` | `labs/secops-soar` | `sa-deploy-secops-soar` |
-| `0trust-lab-data-byok/infra/terraform` | `0trust-dev-tfstate` | `labs/data-byok` | `sa-deploy-data-byok` |
-| `0trust-lab-grc-compliance/infra/terraform` | `0trust-dev-tfstate` | `labs/grc-compliance` | `sa-deploy-grc-compliance` |
-| `0trust-lab-resilience-tabletop/infra/terraform` | `0trust-dev-tfstate` | `labs/resilience-tabletop` | `sa-deploy-resilience-tabletop` |
 
 ---
 
@@ -85,7 +75,6 @@ for stack in \
   stacks/global/cloudflare/access \
   stacks/global/entra/platform \
   stacks/global/auth0/platform \
-  stacks/envs/prod/workforce-ciam \
   stacks/envs/prod/edge-access \
   stacks/showcase/cross-cloud-agent-identity; do
   (
@@ -96,7 +85,6 @@ for stack in \
 done
 ```
 
-> **Note for `stacks/envs/prod/workforce-ciam`**: `moved {}` blocks automatically relocate existing state addresses into `module.entra_ciam.*` with zero resource recreation.
 
 ### Step 4: Remove Duplicate Secret Shell (If Previously Applied)
 

@@ -71,109 +71,45 @@ resource "cloudflare_zero_trust_access_policy" "deny_others" {
 }
 
 locals {
-  # Workbenches (lab.0trust.dev) come from the shared registry; legacy labs from labs.auto.tfvars.json.
-  workbenches    = jsondecode(file("${path.module}/../workbenches.json")).workbenches
-  workbench_labs = [for w in local.workbenches : { id = w.id, repo = w.repo, route_path = w.route_path }]
-
-  # Hosts that serve the nine legacy labs. One list drives every legacy destination below.
-  legacy_lab_hosts = ["old-lab.0trust.dev"]
+  # Workbenches (lab.0trust.dev) come from the shared registry.
+  workbenches = jsondecode(file("${path.module}/../workbenches.json")).workbenches
 
   # Host that serves the workbenches. Its hub page stays public; only workbench paths and /api/* are gated.
   workbench_host = "lab.0trust.dev"
 
   public_lab_destinations = concat(
-    flatten([
-      for host in local.legacy_lab_hosts : [
-        for lab in var.public_labs : {
-          type = "public"
-          uri  = "${host}${lab.route_path}*"
-        }
-      ]
-    ]),
     [
-      for host in local.legacy_lab_hosts : {
-        type = "public"
-        uri  = "${host}/api/*"
-      }
-    ],
-    [
-      for lab in local.workbench_labs : {
+      for lab in local.workbenches : {
         type = "public"
         uri  = "${local.workbench_host}${lab.route_path}*"
       }
     ],
-    length(local.workbench_labs) > 0 ? [
+    [
       {
         type = "public"
         uri  = "${local.workbench_host}/api/*"
       }
-    ] : []
-  )
-
-  private_lab_destinations = flatten([
-    for host in local.legacy_lab_hosts : [
-      for lab in var.private_labs : {
-        type = "public"
-        uri  = "${host}${lab.route_path}*"
-      }
     ]
-  ])
+  )
 
   # Cloudflare rejects an Access destination for a Pages project that does not exist yet
   # ("domain does not belong to zone"). Set "pages_project": true in workbenches.json once it exists.
-  repos_without_pages_project = [for w in local.workbenches : w.repo if !w.pages_project]
-
   # Every Pages deployment also gets its own <id>.<project>.pages.dev host, which the exact
-  # project hostname does not cover, so every lab with a Pages project has those hosts gated.
-  # Workbenches are listed newest first to keep the existing Access destination order.
-  repos_with_gated_deployment_hosts = concat(
-    reverse([for w in local.workbenches : w.repo if w.pages_project]),
-    [for lab in concat(var.public_labs, var.private_labs) : lab.repo],
-  )
+  # project hostname does not cover, so those hosts are gated too.
+  pages_repos = [for w in local.workbenches : w.repo if w.pages_project]
 
   all_lab_pages_destinations = concat(
     [
-      for lab in concat(var.public_labs, var.private_labs, local.workbench_labs) : {
+      for repo in local.pages_repos : {
         type = "public"
-        uri  = "${trimprefix(lab.repo, "c2pig/")}.pages.dev"
-      } if !contains(local.repos_without_pages_project, lab.repo)
+        uri  = "${trimprefix(repo, "c2pig/")}.pages.dev"
+      }
     ],
+    # Workbenches are listed newest first to keep the existing Access destination order.
     [
-      for repo in local.repos_with_gated_deployment_hosts : {
+      for repo in reverse(local.pages_repos) : {
         type = "public"
         uri  = "*.${trimprefix(repo, "c2pig/")}.pages.dev"
-      }
-    ]
-  )
-
-  internal_allowlist_includes = concat(
-    [
-      for email in var.internal_allowlist_emails : {
-        email = {
-          email = email
-        }
-      }
-    ],
-    [
-      for domain in var.internal_allowlist_domains : {
-        email_domain = {
-          domain = domain
-        }
-      }
-    ]
-  )
-
-  private_lab_policies = concat(
-    length(local.internal_allowlist_includes) > 0 ? [
-      {
-        id         = cloudflare_zero_trust_access_policy.allow_internal_labs[0].id
-        precedence = 1
-      }
-    ] : [],
-    [
-      {
-        id         = cloudflare_zero_trust_access_policy.deny_others.id
-        precedence = length(local.internal_allowlist_includes) > 0 ? 2 : 1
       }
     ]
   )
@@ -206,31 +142,6 @@ resource "cloudflare_zero_trust_access_application" "lab1_workforce_journey" {
   ]
 }
 
-resource "cloudflare_zero_trust_access_policy" "allow_internal_labs" {
-  count = length(var.private_labs) > 0 && length(local.internal_allowlist_includes) > 0 ? 1 : 0
-
-  account_id       = var.account_id
-  name             = "Allow Internal Operators (Private Labs)"
-  decision         = "allow"
-  session_duration = var.session_duration
-  include          = local.internal_allowlist_includes
-}
-
-resource "cloudflare_zero_trust_access_application" "private_labs" {
-  count = length(var.private_labs) > 0 ? 1 : 0
-
-  account_id                = var.account_id
-  name                      = "0trust.dev Private Labs — Internal Allowlist"
-  type                      = "self_hosted"
-  domain                    = "${local.legacy_lab_hosts[0]}${var.private_labs[0].route_path}*"
-  destinations              = local.private_lab_destinations
-  session_duration          = var.session_duration
-  allowed_idps              = [cloudflare_zero_trust_access_identity_provider.okta.id]
-  auto_redirect_to_identity = true
-  custom_deny_url           = var.custom_deny_url
-  policies                  = local.private_lab_policies
-}
-
 resource "cloudflare_zero_trust_access_service_token" "lab_router_pages_origin" {
   account_id = var.account_id
   name       = "0trust-lab-router Pages Origin Service Token"
@@ -255,7 +166,7 @@ resource "cloudflare_zero_trust_access_application" "pages_origins" {
   account_id      = var.account_id
   name            = "0trust.dev Raw Pages Origins (Router-Only)"
   type            = "self_hosted"
-  domain          = "0trust-lab-workforce-journey.pages.dev"
+  domain          = local.all_lab_pages_destinations[0].uri
   destinations    = local.all_lab_pages_destinations
   custom_deny_url = var.custom_deny_url
 

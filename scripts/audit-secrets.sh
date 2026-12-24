@@ -18,15 +18,12 @@ else
   INPUT="$(gcloud secrets list --project "$PROJECT" --format=json)"
 fi
 
-# Owners allowed on a secret: fixed platform owners plus every workbench id and legacy lab slug.
+# Owners allowed on a secret: fixed platform owners plus every workbench id.
 OWNERS="$(node -e '
   const fs = require("fs");
   const reg = JSON.parse(fs.readFileSync(process.argv[1] + "/stacks/envs/prod/workbenches.json", "utf8"));
   const ids = reg.workbenches.map((w) => w.id);
-  let labs = [];
-  try { labs = JSON.parse(fs.readFileSync(process.argv[1] + "/stacks/envs/prod/gcp/foundation/labs.auto.tfvars.json", "utf8")).github_lab_repos || []; } catch {}
-  const slugs = labs.map((r) => r.split("/").pop().replace(/^0trust-lab-/, ""));
-  console.log(["platform", "telemetry-collector", ...ids, ...slugs].join(","));
+  console.log(["platform", "telemetry-collector", ...ids].join(","));
 ' "$ROOT")"
 
 printf '%s' "$INPUT" | OWNERS="$OWNERS" TODAY="$(date -u +%F)" node -e '
