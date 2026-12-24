@@ -139,69 +139,6 @@ resource "okta_app_oauth_api_scope" "telemetry_collector_logs" {
   scopes = ["okta.logs.read"]
 }
 
-resource "okta_app_bookmark" "workforce_journey" {
-  label                 = "0trust.dev Lab 1 — Workforce Identity"
-  url                   = var.lab1_url
-  authentication_policy = okta_app_signon_policy.security_pass.id
-}
-
-resource "okta_app_group_assignment" "workforce_journey_temp_pass" {
-  app_id   = okta_app_bookmark.workforce_journey.id
-  group_id = okta_group.temp_security_pass.id
-}
-
-locals {
-  campus_lab_bookmarks = {
-    agentic_transaction = {
-      label = "0trust.dev Lab 2 — Agentic Transaction"
-      url   = "https://old-lab.0trust.dev/agentic-transaction"
-    }
-    secops_resilience = {
-      label = "0trust.dev Lab 3 — SecOps AI Resilience"
-      url   = "https://old-lab.0trust.dev/secops-resilience"
-    }
-    devsecops_gatekeeper = {
-      label = "0trust.dev Lab 4 — DevSecOps Gatekeeper"
-      url   = "https://old-lab.0trust.dev/devsecops-gatekeeper"
-    }
-    sase_tunnel = {
-      label = "0trust.dev Lab 5 — SASE & Zero-Trust Tunnel"
-      url   = "https://old-lab.0trust.dev/sase-tunnel"
-    }
-    secops_soar = {
-      label = "0trust.dev Lab 6 — SecOps SOAR & Containment"
-      url   = "https://old-lab.0trust.dev/secops-soar"
-    }
-    data_byok = {
-      label = "0trust.dev Lab 7 — Data Masking & BYOK"
-      url   = "https://old-lab.0trust.dev/data-byok"
-    }
-    grc_compliance = {
-      label = "0trust.dev Lab 8 — GRC Compliance"
-      url   = "https://old-lab.0trust.dev/grc-compliance"
-    }
-    resilience_tabletop = {
-      label = "0trust.dev Lab 9 — Resilience Tabletop"
-      url   = "https://old-lab.0trust.dev/resilience-tabletop"
-    }
-  }
-}
-
-resource "okta_app_bookmark" "campus_labs" {
-  for_each = local.campus_lab_bookmarks
-
-  label                 = each.value.label
-  url                   = each.value.url
-  authentication_policy = okta_app_signon_policy.security_pass.id
-}
-
-resource "okta_app_group_assignment" "campus_labs_temp_pass" {
-  for_each = okta_app_bookmark.campus_labs
-
-  app_id   = each.value.id
-  group_id = okta_group.temp_security_pass.id
-}
-
 resource "okta_app_bookmark" "consultant_workbench_hub" {
   label                 = "0trust.dev — Security Consultant Hub"
   url                   = "https://lab.0trust.dev/"

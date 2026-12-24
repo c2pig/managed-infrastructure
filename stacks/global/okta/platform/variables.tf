@@ -28,12 +28,6 @@ variable "cloudflare_access_callback_uri" {
   description = "Cloudflare Zero Trust Access OIDC callback URI."
 }
 
-variable "lab1_url" {
-  type        = string
-  default     = "https://old-lab.0trust.dev/workforce-journey"
-  description = "Lab 1 URL for the optional Okta bookmark tile."
-}
-
 variable "entra_okta_federation_client_secret" {
   type        = string
   sensitive   = true

@@ -103,39 +103,9 @@ variable "github_infra_repo" {
   description = "GitHub infrastructure repository permitted to impersonate sa-tf-managed-infra via WIF OIDC."
 }
 
-variable "github_lab_repos" {
-  type = list(string)
-  default = [
-    "c2pig/0trust-lab-workforce-journey",
-    "c2pig/0trust-lab-agentic-transaction",
-    "c2pig/0trust-lab-secops-resilience",
-    "c2pig/0trust-lab-devsecops-gatekeeper",
-    "c2pig/0trust-lab-sase-tunnel",
-    "c2pig/0trust-lab-secops-soar",
-    "c2pig/0trust-lab-data-byok",
-    "c2pig/0trust-lab-grc-compliance",
-    "c2pig/0trust-lab-resilience-tabletop",
-    "c2pig/0trust-agentic-ai-security",
-    "c2pig/0trust-workforce-identity",
-    "c2pig/0trust-devsecops-supply-chain",
-    "c2pig/0trust-sase-data-secops",
-    "c2pig/0trust-agent-federated-identity",
-  ]
-  description = "Explicit list of c2pig/0trust-lab-* (and 0trust-agentic-ai-security) repositories permitted to impersonate their dedicated per-lab deployer SA via WIF OIDC."
-
-  validation {
-    condition     = alltrue([for repo in var.github_lab_repos : can(regex("^[a-zA-Z0-9-]+/0trust-(lab-)?[a-z0-9-]+$", repo))])
-    error_message = "Every entry in github_lab_repos must match <owner>/0trust-lab-<slug> or <owner>/0trust-<slug>."
-  }
-}
-
 variable "secret_ids" {
   type = list(string)
   default = [
-    "lab1-pam-api-token",
-    "lab1-entra-ext-client-secret",
-    "lab2-sn-agent-callback-token",
-    "lab3-github-token",
     "okta-api-token",
     "cloudflare-api-token",
     "cloudflare-pages-deploy-token",

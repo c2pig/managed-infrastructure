@@ -18,7 +18,6 @@ on:
         default: 'stacks/envs/prod/edge-access'
         options:
           - stacks/envs/prod/edge-access
-          - stacks/envs/prod/workforce-ciam
           - stacks/global/cloudflare/platform
           - stacks/global/cloudflare/access
           - stacks/global/entra/platform

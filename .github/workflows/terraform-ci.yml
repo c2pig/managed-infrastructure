@@ -64,7 +64,6 @@ jobs:
           dirs=(
             stacks/envs/prod/gcp/foundation
             stacks/envs/prod/edge-access
-            stacks/envs/prod/workforce-ciam
             stacks/global/cloudflare/platform
             stacks/global/cloudflare/access
             stacks/global/entra/platform
@@ -75,7 +74,6 @@ jobs:
             modules/cloud-run-lab
             modules/cloud-run-service
             modules/cloudflare-pages-lab
-            modules/entra-external-ciam
             modules/aws-gcp-oidc-trust
             modules/kms-signer
             modules/firestore-ttl
@@ -103,7 +101,7 @@ jobs:
         run: tflint --recursive
 
   security-and-sync:
-    name: Trivy IaC scan & labs tfvars sync
+    name: Trivy IaC scan
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -121,21 +119,3 @@ jobs:
           exit-code: "1"
           ignore-unfixed: true
           trivyignores: managed-infrastructure/.trivyignore
-
-      - name: Checkout 0trust.dev (@c2pig/lab-contracts)
-        if: ${{ !cancelled() }}
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          repository: c2pig/0trust.dev
-          path: 0trust.dev
-
-      - name: Setup Node.js 22
-        if: ${{ !cancelled() }}
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22
-
-      - name: Check labs.auto.tfvars.json parity
-        if: ${{ !cancelled() }}
-        working-directory: managed-infrastructure
-        run: node scripts/generate-labs-tfvars.mjs --hub-dir ../0trust.dev --check
