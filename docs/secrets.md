@@ -28,7 +28,7 @@ JSON/CSV dumps from consoles often embed IDs tied to live systems. Store them ou
 
 ## Secret Manager conventions
 
-- **Naming:** `<owner>-<service>-<purpose>`, lower case with hyphens (for example `sds-tines-hmac-secret`). Shared platform secrets drop the owner prefix (`lab-router-secret`).
+- **Naming:** `<owner>-<service>-<purpose>`, lower case with hyphens (for example `sds-tines-hmac-secret`). Shared platform secrets drop the owner prefix (`grafana-otlp-auth-header`).
 - **Labels (required):** `owner` (a workbench id, lab slug, `platform` or `telemetry-collector`), `scope` (`shared` or `lab`), `managed-by` (`terraform`, `script` or `manual`). Add `rotate-by=YYYY-MM-DD` for anything with a known expiry (Entra app secrets, Cloudflare Access tokens, API tokens).
 - **Ownership:** a lab-exclusive secret belongs in that lab's own Terraform (shell) with its value added out of band by a script; shared secrets stay in `gcp/foundation`. Terraform never holds a value (use write-only versions or scripts).
 - **One store per secret:** Secret Manager is the source. A GitHub secret may copy a value only when a workflow cannot read Secret Manager (no keyless path); list the copy in the secret's description.
