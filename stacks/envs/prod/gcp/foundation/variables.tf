@@ -46,8 +46,8 @@ variable "gcp_folder_id" {
 
 variable "monthly_budget_usd" {
   type        = number
-  default     = 10
-  description = "Monthly GCP billing budget limit (in gcp_budget_currency; e.g., 10 USD or ~45 MYR) for the 0trust.dev project."
+  default     = 45
+  description = "Monthly GCP billing budget limit, in gcp_budget_currency (default 45 MYR, matching the live budget). The name is historical: the unit is the billing account currency."
 
   validation {
     condition     = var.monthly_budget_usd >= 1
@@ -57,8 +57,8 @@ variable "monthly_budget_usd" {
 
 variable "gcp_budget_currency" {
   type        = string
-  default     = "USD"
-  description = "ISO-4217 currency code matching the GCP Billing Account currency (e.g., USD or MYR)."
+  default     = "MYR"
+  description = "ISO-4217 currency code matching the GCP Billing Account currency (this account bills in MYR)."
 }
 
 variable "billing_notification_channels" {

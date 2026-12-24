@@ -87,7 +87,7 @@ resource "google_project_service" "apis" {
   ]
 }
 
-# 1b. Monthly Billing Budget Alert ($10 USD default) scoped to this project
+# 1b. Monthly Billing Budget Alert (45 MYR default; display name keeps the legacy "usd" suffix to avoid a rename) scoped to this project
 resource "google_billing_budget" "monthly_cap" {
   count = var.gcp_billing_account_id != "" ? 1 : 0
 
@@ -129,6 +129,11 @@ resource "google_billing_budget" "monthly_cap" {
     disable_default_iam_recipients   = false
     monitoring_notification_channels = var.billing_notification_channels
     pubsub_topic                     = var.billing_pubsub_topic != "" ? var.billing_pubsub_topic : null
+  }
+
+  lifecycle {
+    # The provider cannot read back an empty all_updates_rule and always plans to re-add it.
+    ignore_changes = [all_updates_rule]
   }
 
   depends_on = [
