@@ -72,10 +72,12 @@ resource "google_cloud_run_v2_service" "this" {
           path = "/healthz"
           port = 8080
         }
+        # Cloud Run holds traffic until this passes, so the period sets the cold-start floor.
+        # The servers are ready in under 0.5 s; 1 s x 50 keeps the same 50 s startup budget.
         initial_delay_seconds = 0
-        timeout_seconds       = 3
-        period_seconds        = 5
-        failure_threshold     = 10
+        timeout_seconds       = 1
+        period_seconds        = 1
+        failure_threshold     = 50
       }
 
       dynamic "env" {

@@ -51,8 +51,8 @@ variable "firestore_collection" {
 
 variable "lab_router_secret_id" {
   type        = string
-  default     = "lab-router-secret"
-  description = "Secret Manager secret ID for the shared X-Lab-Router-Secret header (always mounted as LAB_ROUTER_SECRET)."
+  default     = ""
+  description = "Optional Secret Manager secret ID for the legacy X-Lab-Router-Secret header, mounted as LAB_ROUTER_SECRET when non-empty. Leave empty: labs on lab-runtime >= 0.4.4 verify the signed X-Lab-Router-Token instead."
 }
 
 variable "otlp_endpoint" {

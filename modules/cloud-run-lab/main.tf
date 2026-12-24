@@ -24,12 +24,11 @@ locals {
     var.plain_env_vars
   )
 
-  # LAB_ROUTER_SECRET is always bound so the Cloud Run L7 router-secret
-  # middleware fails closed against direct *.run.app origin bypasses.
+  # Labs authenticate the router with a signed X-Lab-Router-Token (lab-runtime >= 0.4.4) and reject
+  # direct *.run.app calls without any shared secret. LAB_ROUTER_SECRET is mounted only when a
+  # caller still passes an existing secret ID.
   effective_secret_env_vars = merge(
-    {
-      LAB_ROUTER_SECRET = var.lab_router_secret_id
-    },
+    var.lab_router_secret_id != "" ? { LAB_ROUTER_SECRET = var.lab_router_secret_id } : {},
     var.otlp_auth_header_secret_id != "" ? { OTLP_AUTH_HEADER = var.otlp_auth_header_secret_id } : {},
     var.secret_env_vars
   )
@@ -158,10 +157,12 @@ resource "google_cloud_run_v2_service" "lab" {
           path = "/healthz"
           port = 8080
         }
+        # Cloud Run holds traffic until this passes, so the period sets the cold-start floor.
+        # The servers are ready in under 0.5 s; 1 s x 50 keeps the same 50 s startup budget.
         initial_delay_seconds = 0
-        timeout_seconds       = 3
-        period_seconds        = 5
-        failure_threshold     = 10
+        timeout_seconds       = 1
+        period_seconds        = 1
+        failure_threshold     = 50
       }
 
       liveness_probe {
@@ -233,7 +234,7 @@ resource "google_cloud_run_v2_service_iam_member" "deployer_run_developer" {
 }
 
 # Public HTTP invoker so Cloudflare Workers (0trust-lab-router) can reach Cloud Run
-# without static GCP keys; L7 middleware enforces constant-time X-Lab-Router-Secret.
+# without static GCP keys; L7 middleware verifies the signed X-Lab-Router-Token.
 resource "google_cloud_run_v2_service_iam_member" "public_invoker" {
   project  = var.gcp_project_id
   location = var.gcp_region
