@@ -130,25 +130,6 @@ variable "artifact_registry_keep_count" {
   }
 }
 
-variable "grafana_otlp_auth_header_version" {
-  type        = number
-  default     = 0
-  description = "DEPRECATED and unused: grafana-otlp-auth-header versions are added out of band (gcloud secrets versions add). Kept so existing tfvars do not warn."
-
-  validation {
-    condition     = var.grafana_otlp_auth_header_version >= 0
-    error_message = "grafana_otlp_auth_header_version must be >= 0."
-  }
-}
-
-variable "grafana_otlp_auth_header" {
-  type        = string
-  ephemeral   = true
-  sensitive   = true
-  default     = ""
-  description = "DEPRECATED and unused: see grafana_otlp_auth_header_version."
-}
-
 variable "telemetry_dataset_location" {
   type        = string
   default     = "US"
