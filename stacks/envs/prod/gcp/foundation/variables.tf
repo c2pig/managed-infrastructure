@@ -91,6 +91,12 @@ variable "github_org" {
   description = "GitHub repository owner allowed by the Workload Identity Federation OIDC provider attribute condition."
 }
 
+variable "github_additional_owners" {
+  type        = list(string)
+  default     = ["0trust-Learn-It"]
+  description = "Additional GitHub owners whose same-named lab repositories are also accepted by the WIF provider and bound to the per-lab deployer SAs (used while moving repos between owners)."
+}
+
 variable "github_hub_repo" {
   type        = string
   default     = "c2pig/0trust.dev"

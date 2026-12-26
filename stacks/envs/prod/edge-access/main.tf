@@ -102,14 +102,14 @@ locals {
     [
       for repo in local.pages_repos : {
         type = "public"
-        uri  = "${trimprefix(repo, "c2pig/")}.pages.dev"
+        uri  = "${split("/", repo)[1]}.pages.dev"
       }
     ],
     # Workbenches are listed newest first to keep the existing Access destination order.
     [
       for repo in reverse(local.pages_repos) : {
         type = "public"
-        uri  = "*.${trimprefix(repo, "c2pig/")}.pages.dev"
+        uri  = "*.${split("/", repo)[1]}.pages.dev"
       }
     ]
   )
