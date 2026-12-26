@@ -35,8 +35,25 @@ locals {
     for w in local.workbenches : w.repo => w.deployer_sa_slug if try(w.deployer_sa_slug, null) != null
   }
 
+  # Org-move support: each lab repo is also accepted under the additional owners (same repo name).
+  # Resources stay keyed by the original repo name; only the WIF principal bindings gain aliases.
+  lab_repo_aliases = {
+    for pair in flatten([
+      for repo in local.all_lab_repos : [
+        for owner in var.github_additional_owners : {
+          alias = "${owner}/${split("/", repo)[1]}"
+          repo  = repo
+        }
+      ]
+    ]) : pair.alias => pair.repo
+  }
+
+  allowed_github_owners = concat([var.github_org], var.github_additional_owners)
+  allowed_owners_cel    = join(", ", [for o in local.allowed_github_owners : "'${o}'"])
+
   allowed_github_repos = concat(
     local.all_lab_repos,
+    keys(local.lab_repo_aliases),
     [var.github_hub_repo, var.github_infra_repo]
   )
 
@@ -301,7 +318,7 @@ resource "google_iam_workload_identity_pool_provider" "github_oidc" {
   display_name                       = "GitHub Actions OIDC Provider"
   description                        = "OIDC provider restricted to refs/heads/main on explicit ${var.github_org} allowlisted repositories."
 
-  attribute_condition = "assertion.repository_owner == '${var.github_org}' && assertion.ref == 'refs/heads/main' && assertion.repository in [${local.allowed_repos_cel}]"
+  attribute_condition = "assertion.repository_owner in [${local.allowed_owners_cel}] && assertion.ref == 'refs/heads/main' && assertion.repository in [${local.allowed_repos_cel}]"
 
   attribute_mapping = {
     "google.subject"             = "assertion.sub"
@@ -335,6 +352,15 @@ resource "google_service_account_iam_member" "lab_deployer_wif" {
   for_each = local.lab_repo_slugs
 
   service_account_id = google_service_account.lab_deployer[each.key].name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${each.key}"
+}
+
+# Same deployer SA, reachable from the repo's name under additional owners (GitHub org move).
+resource "google_service_account_iam_member" "lab_deployer_wif_alias" {
+  for_each = local.lab_repo_aliases
+
+  service_account_id = google_service_account.lab_deployer[each.value].name
   role               = "roles/iam.workloadIdentityUser"
   member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${each.key}"
 }
